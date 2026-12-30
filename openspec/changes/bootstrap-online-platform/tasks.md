@@ -3,8 +3,12 @@
 - [x] 1.1 Revisar stack/ADRs e decidir IdP, regras digitais e escopo MVP com responsável.
 - [ ] 1.2 Inicializar Maven Wrapper, parent Boot 4.2.1, Java 25, módulos engine/server; testes mínimos.
 - [ ] 1.3 Inicializar Angular 22, CLI/Node/TS compatíveis e scripts, lockfile, layout DiscStrike.
-- [ ] 1.4 Criar configuração local, Docker Compose PostgreSQL/Keycloak, Nginx dev/proxy e .env.example sem segredos.
+- [ ] 1.4 Configurar PostgreSQL e Keycloak para desenvolvimento, com `.env.example` sem segredos. Verificar que os dois serviços ficam saudáveis no Compose. Acompanhar as entregas 1.6 a 1.9 na [issue #12](https://github.com/marlima10/disckstrike/issues/12).
 - [ ] 1.5 Criar CI, JaCoCo, testes, ArchUnit, lint e README de execução; rodar build real.
+- [ ] 1.6 Criar a imagem Docker do servidor com build multiestágio, Java 25, Maven Wrapper e execução sem privilégios. Após a tarefa 1.2, verificar o build da imagem e a resposta da rota de saúde no contêiner. [Issue #44](https://github.com/marlima10/disckstrike/issues/44).
+- [ ] 1.7 Criar a imagem Docker do frontend Angular com build via lockfile e Nginx como proxy REST e WebSocket na mesma origem. Após a tarefa 1.3, verificar o build da imagem e o acesso direto a uma rota do Angular. [Issue #45](https://github.com/marlima10/disckstrike/issues/45).
+- [ ] 1.8 Integrar as imagens das tarefas 1.6 e 1.7 ao Compose com PostgreSQL e Keycloak, rede interna e verificações de saúde. Validar `docker compose config`, subir com `docker compose up --build` e confirmar que a rota de saúde do backend responde pelo proxy. [Issue #46](https://github.com/marlima10/disckstrike/issues/46).
+- [ ] 1.9 Automatizar o teste de fumaça do ambiente da tarefa 1.8. Verificar que o frontend abre e chama o backend pelo proxy. Confirmar que uma falha gera código de saída diferente de zero, registra logs e encerra os serviços de teste. Documentar o comando local e reutilizá-lo na CI da tarefa 1.5. [Issue #47](https://github.com/marlima10/disckstrike/issues/47).
 
 ## 2. Engine Java
 
