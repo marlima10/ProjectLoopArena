@@ -1,0 +1,17 @@
+# Build
+target/
+node_modules/
+dist/
+
+# IDE and system
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+.claude/settings.local.json

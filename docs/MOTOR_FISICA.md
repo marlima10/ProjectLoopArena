@@ -23,27 +23,30 @@ Motor pode operar em centímetros e radianos para facilitar paridade, mas deve e
 | Delta de integração | 1/180 s |
 | Passes de solver | 3 |
 | Inércia normalizada | 0,5 × R² (aproximação disco sólido) |
-| Limite provisório para estabilidade | velocidade < 0,08 cm/s e abs(omega) < 0,015 rad/s por > 0,15 s |
+| Limite provisório para estabilidade | velocidade < 0,08 cm/s e abs(omega) < 0,015 rad/s por > 0,15 s (28 ticks consecutivos) |
 
 Parâmetros são baseline experimental. Validar com protótipo físico antes de tratar como especificação definitiva. A configuração é congelada por partida online, com versão de regras/engine, sem sliders públicos de física. Treino local pode modificar valores sem afetar ranking.
 
-## Modelo de domínio sugerido
+## Modelo de domínio implementado
 
 ```text
 engine/
-  geometry/Vector2, Position, Dimensions
-  model/DiscState, Team, Side, MatchState, RoundState
-  physics/PhysicsConfig, PhysicsWorld, CollisionSolver, FrictionModel
-  physics/PhysicsEngine, TickResult, ContactMetrics
-  rules/ScoringRule, LaunchZoneRule, ShotLegality, RoundRule
-  match/MatchEngine, ShotCommand, ShotResult
+  geometry/TableGeometry, ScoringRing, Units
+  model/DiscState, Team, Side, TeamTally
+  physics/PhysicsConfig, ShotSimulation, SimulationStatus, ShotMetrics
+  rules/LaunchCommand, LaunchLimits, LaunchRule, LaunchRejection, ScoringRule, MatchRules
+  match/MatchEngine, MatchState, RoundState, LaunchOutcome, ShotOutcome
 ```
+
+A versão de `MatchRules` (`digital-0.3`) cobre mesa, limites de lançamento e formato da partida; a de `PhysicsConfig` (`java-1`) cobre os parâmetros físicos. Qualquer mudança de valor exige nova versão. O servidor deve conferir as duas antes de retomar uma partida.
+
+`MatchEngine` não guarda estado: cada operação recebe um `MatchState` imutável e devolve o próximo. O servidor fornece sorteio, relógio e IDs, chama `simulate(state)`, avança a `ShotSimulation` tick a tick no ritmo que precisar e aplica o resultado com `settle`. Como o estado inclui o lançamento pendente, a simulação pode ser refeita após uma queda.
 
 Representar identificador estável, equipe, x/y, vx/vy, theta e omega, todos finitos. Value objects podem ser records. Separar evolução física de transições de partida; motor não chama banco, não cria threads, não conhece HTTP, WS nem relógio do sistema. Configuração validada, sem mutação global.
 
 ## Lançamento inicial
 
-- Validar centro e raio na zona, claro de outros discos: distância entre centros >= 2R + folga de referência 0,05 cm do 0.3. Adotar fronteira definida em spec/testes.
+- Validar centro e raio na zona, claro de outros discos: distância entre centros >= 2R + folga de referência 0,05 cm do 0.3. Limites da zona e dos parâmetros são inclusivos; abaixo de 7,05 cm entre centros o lançamento é recusado. A comparação tolera 1e-6 mm de arredondamento, para aceitar os 70,5 mm exatos, que o simulador 0.3 recusava em parte das posições.
 - ângulo relativo ao eixo de ataque; ângulo positivo aponta para baixo. Para lado esquerdo, vx = cos(a)·v; para direito, vx = -cos(a)·v; vy = sin(a)·v.
 - v = powerPct / 100 × 265 cm/s; omega = spinDegPerSec × pi/180; theta inicial de acordo com lado.
 - Aplicar exatamente uma vez após aceitação, gerando discId. Não receber velocidade/resultado do cliente.
@@ -56,7 +59,7 @@ Representar identificador estável, equipe, x/y, vx/vy, theta e omega, todos fin
 4. Resolver pares em ordem determinística de IDs/inserção, corrigir sobreposição, aplicar impulso normal apenas se aproximando; repetir três passes.
 5. Atualizar métricas do disco lançado (distância, impactos, rebotes). Resolver caso degenerado de centros coincidentes com normal fallback determinística.
 6. Considerar estável pelo limite de velocidade e giro durante janela de tempo fixo. Colocar velocidades zero ao liquidar. Remover discos nas zonas adversárias e recalcular placar.
-7. Definir limite de segurança de ticks e recuperação caso não estabilize (ex.: 30 s simulados, a confirmar por teste). Não inventar vencedor ou parar silenciosamente um lançamento anômalo; sinalizar evento de recuperação.
+7. Limite de segurança de 30 s simulados (5.400 ticks), ADR 019. Ao atingi-lo, o motor sinaliza falha de estabilização sem posições finais nem placar; não inventar vencedor nem parar silenciosamente os discos. A regra de partida anula e repete o lançamento; a segunda falha seguida encerra sem vencedor.
 
 ### Impulsos (massa normalizada 1)
 
@@ -78,7 +81,7 @@ Conforme [REGRAS_JOGO.md](REGRAS_JOGO.md). Eliminar disco cujo centro termina na
 - Tick index inteiro, dt fixo; jamais usar tempo de renderização para física. Ordenar coleção de colisões e não depender da ordem de mapas/hash.
 - Usar operações double consistentes; StrictMath quando apropriado. Definir tolerâncias documentadas para fixtures e arredondamento de transporte (não quantizar o estado interno a cada frame sem justificativa).
 - Config/versionamento imutável e IDs estáveis. Sorteio, relógio, IDs e agendamento ficam fora do engine, com entradas explícitas. Motor não gera aleatoriedade descontrolada.
-- Mesmo comando + checkpoint + versão/config deve produzir estado final equivalente dentro das tolerâncias e idêntico placar/transições. Guardar fixtures de paridade JS 0.3 e ampliar com casos reais simulados em Java.
+- Mesmo comando + checkpoint + versão/config deve produzir estado final equivalente dentro das tolerâncias e idêntico placar/transições. As fixtures de paridade ficam em `src/test/resources/parity` e são geradas por `src/test/parity/generate-fixtures.mjs`, que executa a física original do simulador 0.3.
 - Na recuperação, não tentar reexecutar partida antiga com engine nova não compatível. Manter versão ou caminho de recuperação explícito.
 
 ## Limites

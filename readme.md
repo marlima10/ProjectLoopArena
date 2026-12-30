@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** especificação pré-implementação. Este repositório ainda não contém um backend, frontend Angular, banco de dados, pipeline ou infraestrutura executáveis. As funcionalidades propostas não foram implementadas ou homologadas.
+**Estado:** motor de jogo em Java implementado e testado. O servidor, o frontend Angular, o banco de dados, o pipeline e a infraestrutura ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -36,17 +36,27 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Etapa | Estado |
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
-| Base Maven e motor de jogo (`backend/discstrike-engine`) | Próxima etapa, não iniciada |
-| Servidor, banco de dados e autenticação | Não iniciados |
+| Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
+| Servidor, banco de dados e autenticação | Próxima etapa, não iniciados |
 | Frontend Angular e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Criar a base Maven e o motor de jogo como módulo Java independente, sem Spring, com testes de paridade em relação ao simulador (parte da tarefa 1.2 e tarefas 2.1 a 2.6 do OpenSpec).
+Criar o módulo `discstrike-server` com Spring Boot **4.2.1** (restante da tarefa 1.2) e a configuração local com PostgreSQL e Keycloak (tarefa 1.4).
 
-Pré-requisito: **JDK 25 LTS**. O Maven será fornecido pelo Maven Wrapper, que ainda será criado. O backend usará Spring Boot **4.2.1**. Os comandos de build e execução serão incluídos aqui quando os projetos existirem.
+## Build e testes do backend
+
+Pré-requisito: **JDK 25 LTS**, com `JAVA_HOME` apontando para ele. O Maven Wrapper baixa o Maven 3.9.16.
+
+```powershell
+cd backend
+$env:JAVA_HOME = "C:\caminho\do\jdk-25"
+.\mvnw.cmd verify
+```
+
+Nos demais ambientes, use `./mvnw verify`. O relatório de cobertura fica em `backend/discstrike-engine/target/site/jacoco/index.html`.
 
 ## Contribuição
 
