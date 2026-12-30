@@ -1,0 +1,57 @@
+{
+  "realm": "discstrike",
+  "displayName": "DiscStrike",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
+  "clients": [
+    {
+      "clientId": "discstrike-server",
+      "name": "DiscStrike",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/login/oauth2/code/keycloak",
+        "http://localhost:4200/login/oauth2/code/keycloak",
+        "http://localhost:8088/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/*##http://localhost:4200/*##http://localhost:8088/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "jogador1",
+      "email": "jogador1@example.com",
+      "emailVerified": true,
+      "firstName": "Jogador",
+      "lastName": "Um",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${DEV_PLAYER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "jogador2",
+      "email": "jogador2@example.com",
+      "emailVerified": true,
+      "firstName": "Jogador",
+      "lastName": "Dois",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${DEV_PLAYER_PASSWORD}", "temporary": false }]
+    }
+  ]
+}

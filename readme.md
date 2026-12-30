@@ -38,7 +38,7 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
 | Servidor (`backend/discstrike-server`) | Base mínima criada, sem API de jogo |
-| Banco de dados e autenticação | Próxima etapa, não iniciados |
+| PostgreSQL e Keycloak para desenvolvimento | Configurados no `docker-compose.yml`, ainda não usados pelo servidor |
 | Frontend Angular e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
@@ -66,6 +66,26 @@ Para executar o servidor depois do build, ainda na pasta `backend`:
 ```
 
 A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
+
+## PostgreSQL e Keycloak locais
+
+Pré-requisito: Docker Desktop aberto. Na raiz do repositório, crie o `.env` e preencha as quatro senhas:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+docker compose up -d --wait
+```
+
+| Serviço | Endereço | Acesso |
+|---|---|---|
+| PostgreSQL | `localhost:5432`, banco `discstrike` | usuário `discstrike`, senha `DB_PASSWORD` |
+| Console do Keycloak | <http://localhost:8081> | usuário `admin`, senha `KEYCLOAK_ADMIN_PASSWORD` |
+| Jogadores de teste | realm `discstrike` | `jogador1` e `jogador2`, senha `DEV_PLAYER_PASSWORD` |
+
+`docker compose down` para os serviços e mantém os dados. As senhas e o realm só são aplicados na primeira criação; para trocá-los, use `docker compose down -v`, que **apaga todos os dados locais**, e suba de novo.
+
+Esta configuração serve só para desenvolvimento: o Keycloak roda em modo dev, sem HTTPS.
 
 ## Contribuição
 
