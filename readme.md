@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O frontend Angular, o banco de dados, a autenticação, o pipeline e a infraestrutura ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O PostgreSQL e o Keycloak locais já sobem pelo Docker, mas o servidor ainda não os usa. O frontend Angular, a autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -46,7 +46,7 @@ O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platf
 
 ## Próxima ação
 
-Automatizar o build do backend na CI (parte da tarefa 1.5) e criar a configuração local com PostgreSQL e Keycloak (tarefa 1.4).
+Criar as tabelas do banco com Flyway e os testes em PostgreSQL real (tarefa 3.1).
 
 ## Build e testes do backend
 
@@ -67,6 +67,8 @@ Para executar o servidor depois do build, ainda na pasta `backend`:
 ```
 
 A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
+
+A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) executa o mesmo `verify` em um runner próprio com Windows e guarda os relatórios de testes e cobertura por 14 dias.
 
 Para executar o servidor em um contêiner, sem instalar Java, siga o guia [Imagem local](docs/IMAGEM_LOCAL.md).
 
