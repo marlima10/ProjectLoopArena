@@ -1,6 +1,6 @@
 # Infraestrutura, DevOps e operação
 
-**Plano proposto.** Já existem os workflows do backend e do frontend (`.github/workflows`), o Compose com PostgreSQL e Keycloak e a imagem do servidor; o restante ainda não foi criado. Ambiente previsto para rodar no Windows/Ubuntu com Docker e localmente no repositório GitHub. Inicialmente um único nó, sem Kubernetes.
+**Plano proposto.** Já existem os workflows do backend e do frontend (`.github/workflows`), o Compose com PostgreSQL e Keycloak e as imagens do servidor e do frontend; o restante ainda não foi criado. Ambiente previsto para rodar no Windows/Ubuntu com Docker e localmente no repositório GitHub. Inicialmente um único nó, sem Kubernetes.
 
 ## Ambiente local
 
@@ -15,7 +15,9 @@
 
 Portas parametrizáveis para evitar conflito; em produção apenas Nginx exposto 443 (80 para redirecionamento/certificados quando necessário), backend e DB em rede privada. Nginx deve encaminhar upgrade WebSocket, timeouts compatíveis com heartbeat e headers de proxy corretos; configurar trusted proxy. HTTPS obrigatório.
 
-O `docker-compose.yml` já traz PostgreSQL 18.7 e Keycloak 26.8.4, com healthchecks, volumes persistentes e portas só em localhost. O realm de teste (`infrastructure/docker/keycloak`) é importado na primeira execução e recebe os segredos do `.env`. A imagem do servidor já existe (`backend/Dockerfile`, guia em [IMAGEM_LOCAL.md](IMAGEM_LOCAL.md)); a do frontend e a integração no Compose são as tarefas 1.7 e 1.8; perfil observability opcional. Imagens fixadas por versão/digest em releases. Variáveis exemplo: DB_URL/DB_USER/DB_PASSWORD, OIDC_ISSUER_URI/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET, APP_BASE_URL. Não escrever credenciais reais nem volumes do banco no Git.
+O nginx da imagem do frontend substitui os cabeçalhos `X-Forwarded-*` enviados pelo navegador, limita o corpo das requisições a 64 KB, envia uma política de conteúdo (CSP) restrita à própria origem e não grava a query string no log de acesso, porque o retorno do login traz um código nela. Do Actuator, só `/actuator/health` passa pelo proxy. Se um proxy com HTTPS ficar à frente dele, será preciso rever o `X-Forwarded-Proto`.
+
+O `docker-compose.yml` já traz PostgreSQL 18.7 e Keycloak 26.8.4, com healthchecks, volumes persistentes e portas só em localhost. O realm de teste (`infrastructure/docker/keycloak`) é importado na primeira execução e recebe os segredos do `.env`. A imagem do servidor já existe (`backend/Dockerfile`, guia em [IMAGEM_LOCAL.md](IMAGEM_LOCAL.md)); a do frontend fica em `frontend/Dockerfile`, com a configuração do nginx em `frontend/nginx`; a integração no Compose é a tarefa 1.8; perfil observability opcional. Imagens fixadas por versão/digest em releases. Variáveis exemplo: DB_URL/DB_USER/DB_PASSWORD, OIDC_ISSUER_URI/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET, APP_BASE_URL. Não escrever credenciais reais nem volumes do banco no Git.
 
 ## CI/CD — GitHub Actions
 

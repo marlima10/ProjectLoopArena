@@ -92,6 +92,15 @@ Se a formatação falhar, `npm run format` a corrige. O relatório de cobertura 
 
 Para abrir a interface durante o desenvolvimento, use `npm start` e acesse <http://localhost:4200>. As chamadas a `/api`, `/ws`, `/oauth2` e `/login/oauth2` são encaminhadas ao servidor na porta 8080, que precisa estar em execução para respondê-las.
 
+Para criar a imagem Docker do frontend, sem precisar do Node:
+
+```powershell
+cd frontend
+docker build --tag discstrike-web:local .
+```
+
+A imagem usa o nginx, sem privilégios, na porta 8080. Ela serve a interface e encaminha `/api`, `/ws`, `/oauth2`, `/login/oauth2` e `/actuator/health` ao endereço definido em `BACKEND_URL` (padrão: `http://server:8080`).
+
 ## PostgreSQL e Keycloak locais
 
 Pré-requisito: Docker Desktop aberto. Na raiz do repositório, crie o `.env` e preencha as quatro senhas:

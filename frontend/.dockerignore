@@ -1,0 +1,13 @@
+# Only what the Angular build and nginx need enters the image build.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!nginx/
+!public/
+!src/
+**/*.spec.ts
+**/.env*

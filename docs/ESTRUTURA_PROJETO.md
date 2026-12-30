@@ -47,6 +47,8 @@ discstrike/
 │   ├── angular.json
 │   ├── package.json
 │   ├── package-lock.json
+│   ├── Dockerfile
+│   ├── nginx/               # configuração do nginx usada pela imagem
 │   ├── proxy.conf.json      # encaminha API e WS ao servidor no desenvolvimento
 │   ├── public/              # logotipo e arquivos estáticos
 │   ├── src/
@@ -65,7 +67,6 @@ discstrike/
 │   │   │   └── profile/
 │   └── e2e/
 ├── infrastructure/
-│   ├── nginx/
 │   ├── docker/
 │   └── observability/
 ├── docker-compose.yml
