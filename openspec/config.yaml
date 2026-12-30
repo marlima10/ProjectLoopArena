@@ -1,0 +1,12 @@
+schema: spec-driven
+
+context: |
+  DiscStrike Online é um jogo original competitivo de precisão.
+  Backend obrigatório: Java, Spring Boot 4.2.1, Maven, API REST e testes unitários.
+  Aprovadas em 30/12/2026: Java 25 LTS, Angular 22, PostgreSQL/Flyway, OIDC BFF com Keycloak, WebSocket STOMP.
+  O servidor é autoritativo; o motor Java puro não depende de Spring, banco ou transporte.
+  Consulte AGENTS.md e docs/ antes de implementar. Preservar regulamento v1.0,
+  simulador 0.3 e anteprojetos DS-M01 / DS-L01. Mudanças de regras e stack
+  devem ser discutidas e registradas; não declarar funcionalidades implementadas
+  até validar testes e contratos.
+skillsScope: project

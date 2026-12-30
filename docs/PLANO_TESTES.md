@@ -1,0 +1,74 @@
+# Plano de testes e qualidade
+
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Nenhuma meta foi medida ainda.
+
+## Camadas
+
+| Camada | Ferramentas | Escopo |
+|---|---|---|
+| Unitário engine | JUnit Jupiter, AssertJ | Geometria, física, regras, máquina de estados sem Spring |
+| Unitário server | JUnit, Mockito | Serviços, autorização, orquestração, relógio simulado, persistência mockada |
+| Arquitetura | ArchUnit (e regras de dependências Maven) | Engine sem import de Spring/JPA, domínio sem adaptadores |
+| API | MockMvc | Validação, status, serialização, erros e segurança |
+| Integração | Spring Boot Test, Testcontainers PostgreSQL, Failsafe | Flyway, transações, idempotência, concorrência, recuperação |
+| WebSocket | Cliente STOMP de integração | Handshake, CSRF, autorização, ordem, reconexão |
+| Frontend | Vitest e utilitários Angular | Stores/signals, cliente REST/WS, interpolação, UI |
+| E2E | Playwright (dois contextos autenticados) | Lobby, duas sessões, jogadas, score, encerramento, reconexão |
+| Carga | k6 HTTP + WS/STOMP (implementação de frames) | Simulações simultâneas, latência, conectividade e recursos |
+
+## Matriz de casos essenciais
+
+| ID | Cenário | Resultado esperado |
+|---|---|---|
+| PHY-01 | Lançamento reto sem colisão | deslocamento limita-se por desaceleração; parar sem drift |
+| PHY-02 | Força mínima/máxima, giro ±360 | valores finitos, estabilidade, respeitar limites |
+| PHY-03 | Colisão frontal entre massas iguais | transferência de velocidade, sem energia artificial no caso sem atrito/normal conforme restituição |
+| PHY-04 | Colisão oblíqua / parede | transferência tangencial e giro com limite de atrito; sem penetração residual significativa |
+| PHY-05 | Discos coincidentes / canto / aglomeração | normal fallback determinística, sem NaN/Infinity, dentro dos limites após solver com tolerância |
+| PHY-06 | Replay mesmo checkpoint/config/comando | mesmo placar e estados dentro da tolerância |
+| PHY-07 | Paridade com fixtures JS 0.3 | alvos e movimentos equivalentes com tolerância inicial proposta 1 mm posição final e pontuação idêntica nos casos não ambíguos; investigar divergências |
+| PHY-08 | Falha de estabilização | erro de recuperação, sem resultado fabricado |
+| RULE-01 | Centro, anéis, fronteira exata, região mais alta tocada | 5/3/2/1/0 corretos; próprio alvo não pontua |
+| RULE-02 | Disco na zona adversária, inclusive fronteira | retirar após parada e recalcular |
+| RULE-03 | Defesa, não cruzar centro | permanece em jogo |
+| RULE-04 | 8 lançamentos por time, alternância | nenhum lance regular extra sem empate |
+| RULE-05 | Empate 0–0 e empate com pontuação | par adicional, mesmo starter; só decidir após par completo |
+| RULE-06 | 3 vitórias em melhor de 5 | encerrar corretamente, pontos não acumulam |
+| RULE-07 | Intervalo | 60 s oficial; antecipa só com ambos prontos; prontidão repetida ou fora do intervalo sem efeito indevido; troca de lados/cores, starter alternado, placar reset |
+| RULE-08 | Timeout no 45º segundo | prazo exclusivo (serverNow >= deadlineAt), uma tentativa perdida, sem disco |
+| RULE-09 | Lançamento em simulação / fora de turno | recusar, sem consumo adicional |
+| RULE-10 | Desconexão de um jogador | relógio segue; volta antes de 60 s continua; após 60 s perde por abandono, depois de concluir simulação em andamento |
+| RULE-11 | Desconexão dos dois jogadores | aguardar o prazo do segundo; se voltar, vence; se não, abandonada sem vencedor |
+| AUTH-01 | Identidade ausente / recurso de outro usuário | 401/403/404 conforme política |
+| AUTH-02 | CSRF REST e CONNECT ausente | rejeitar |
+| AUTH-03 | Assinatura WS partida privada alheia e SEND em /topic | negar sem vazamento |
+| API-01 | Payload malformado, NaN, infinito, out-of-range | rejeitar com código consistente |
+| API-02 | Dois comandos concorrentes para mesmo turno | exatamente uma aceitação, outra 409 |
+| API-03 | Repetição commandId idêntico vs payload diferente | mesmo shotId, sem disco adicional; conflito no segundo caso |
+| INT-01 | Restart durante SIMULATING | recuperar checkpoint e comando, sem duplicação; ou estado recovering explícito |
+| INT-02 | Falha após commit antes de publicar | GET snapshot/eventos recupera estado correto |
+| WS-01 | Frame perdido, fora de ordem, duplicado | ignorar obsoleto, interpolar, sincronizar versão |
+| WS-02 | Desconexão, sessão expirada | reconectar com autorização e recuperar; sem duplicar comando |
+| E2E-01 | Dois jogadores criam/entram/prontos, iniciam | estado inicial idêntico nos clientes |
+| E2E-02 | Lançamento válido e resultado | ambos visualizam mesmas posições e pontuação oficial |
+| E2E-03 | Dispositivo menor/teclado | controles acessíveis, sem overflow indevido; precisão de input |
+| E2E-05 | Mira online | só linha curta inicial, sem rebotes/posição final nem mira automática; turno inicia neutro |
+| E2E-04 | Treino local | sem atualizar resultados online; desfazer isolado |
+| LOAD-01 | Carga gradual 10→50→100 partidas simultâneas | medir CPU, RAM, atraso de tick e filas; meta preliminar não capacidade garantida |
+
+## Metas iniciais de desempenho (hipóteses)
+
+Em ambiente de teste documentado (CPU/RAM/rede, sem atribuir capacidade antes de medir):
+- p95 REST comandos sem simulação < 150 ms dentro da infraestrutura de teste, sob carga-alvo a definir;
+- p95 atraso de envio de frame < 150 ms em rede local, com capacidade para origem do servidor e buffer do cliente;
+- frames ~20 Hz durante simulação e renderização ~60 fps em dispositivo de referência; degradar visualmente se necessário sem modificar regra;
+- nenhum comando duplicado aplicado, divergência de placar ou vazamento de partidas;
+- registrar p50/p95/p99, throughput, conexões, CPU, GC, memória, ticks atrasados e desistências.
+
+As metas devem ser revisadas após baseline. Não prometer número de usuários sem benchmark. Testes de carga não rodar em produção sem autorização.
+
+## Execução proposta
+
+Backend (após bootstrap): `./mvnw test` para unitários; `./mvnw verify` para integração/quality; Windows `mvnw.cmd`. Testes com Docker/Testcontainers requerem daemon disponível. Testes que precisam de DB não devem usar banco de produção ou H2 como substituição de verificação PostgreSQL. Use relógio injetável/fake scheduler para não esperar 45 s/180 s. Evite flakiness por sleep e use awaits/latches com timeout.
+
+Frontend: `npm ci`, `npm run test:ci`, `npm run build`, `npm run e2e` após criar scripts. Pipeline executa lint, testes, cobertura, validação de contratos, análise de segurança e artefatos. Failure impede merge; não desative testes para entregar.

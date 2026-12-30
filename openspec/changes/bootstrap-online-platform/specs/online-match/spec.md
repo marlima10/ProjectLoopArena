@@ -1,0 +1,55 @@
+## ADDED Requirements
+
+### Requirement: Comandos autoritativos e idempotentes
+
+O servidor SHALL aceitar lançamento somente em fase e turno corretos, dentro do prazo, com posição/ângulo/força/giro válidos, versão esperada e jogador autorizado. O commandId SHALL permitir repetição idêntica sem executar outro lançamento.
+
+#### Scenario: Repetição do mesmo lançamento
+
+- **WHEN** o jogador reenvia commandId e corpo idênticos após perder a resposta
+- **THEN** o servidor SHALL retornar o mesmo shotId/estado
+- **AND** SHALL NOT consumir outra tentativa
+
+#### Scenario: Comandos concorrentes
+
+- **WHEN** dois comandos diferentes são enviados para o mesmo turno e versão
+- **THEN** somente um SHALL ser aceito e o outro SHALL receber conflito
+
+### Requirement: Relógio oficial e persistência
+
+O servidor SHALL controlar 45 s de lançamento, 60 s de intervalo entre rodadas, salvar comando antes de aceitar e persistir checkpoints/resultados em transações; frames SHALL NOT ser persistidos individualmente.
+
+#### Scenario: Tempo esgotado
+
+- **WHEN** o relógio do servidor atinge o prazo sem lançamento aceito
+- **THEN** uma tentativa SHALL ser consumida sem criar disco e o próximo estado SHALL ser calculado pelas regras
+
+#### Scenario: Intervalo antecipado
+
+- **WHEN** os dois jogadores marcam pronto durante o intervalo
+- **THEN** a próxima rodada SHALL começar sem esperar os 60 s
+- **AND** a prontidão de apenas um jogador SHALL NOT antecipar o início
+
+### Requirement: Desconexão e abandono
+
+O servidor SHALL conceder 60 s de tolerância a partir da detecção da desconexão, sem pausar o relógio da partida, e SHALL concluir a simulação em andamento antes de decidir abandono.
+
+#### Scenario: Um jogador não retorna
+
+- **WHEN** a tolerância de um jogador expira com o adversário conectado
+- **THEN** o jogador ausente SHALL perder por abandono, com motivo registrado
+
+#### Scenario: Os dois jogadores desconectados
+
+- **WHEN** a tolerância de um jogador expira com o adversário também desconectado
+- **THEN** o servidor SHALL aguardar a tolerância do adversário
+- **AND** o adversário SHALL vencer se retornar a tempo; caso contrário, a partida SHALL terminar abandonada sem vencedor
+
+### Requirement: Recuperação de partida
+
+O servidor SHALL recuperar comandos aceitos ainda não liquidados usando checkpoint e versão/config correspondentes ou sinalizar recuperação explícita.
+
+#### Scenario: Queda após aceite
+
+- **WHEN** a aplicação reinicia com lançamento ACCEPTED não liquidado
+- **THEN** SHALL evitar aplicar o comando duas vezes e SHALL recuperar ou bloquear com estado de recuperação documentado
