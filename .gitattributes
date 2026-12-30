@@ -1,3 +1,5 @@
-# The Maven Wrapper must keep the line endings of its platform.
+# Line endings must match the system that runs each script.
 mvnw text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
 *.cmd text eol=crlf

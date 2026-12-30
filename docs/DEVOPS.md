@@ -15,7 +15,7 @@
 
 Portas parametrizáveis para evitar conflito; em produção apenas Nginx exposto 443 (80 para redirecionamento/certificados quando necessário), backend e DB em rede privada. Nginx deve encaminhar upgrade WebSocket, timeouts compatíveis com heartbeat e headers de proxy corretos; configurar trusted proxy. HTTPS obrigatório.
 
-O `docker-compose.yml` já traz PostgreSQL 18.7 e Keycloak 26.8.4, com healthchecks, volumes persistentes e portas só em localhost. O realm de teste (`infrastructure/docker/keycloak`) é importado na primeira execução e recebe os segredos do `.env`. Server e frontend/nginx entram nas tarefas 1.6 a 1.8; perfil observability opcional. Imagens fixadas por versão/digest em releases. Variáveis exemplo: DB_URL/DB_USER/DB_PASSWORD, OIDC_ISSUER_URI/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET, APP_BASE_URL. Não escrever credenciais reais nem volumes do banco no Git.
+O `docker-compose.yml` já traz PostgreSQL 18.7 e Keycloak 26.8.4, com healthchecks, volumes persistentes e portas só em localhost. O realm de teste (`infrastructure/docker/keycloak`) é importado na primeira execução e recebe os segredos do `.env`. A imagem do servidor já existe (`backend/Dockerfile`, guia em [IMAGEM_LOCAL.md](IMAGEM_LOCAL.md)); a do frontend e a integração no Compose são as tarefas 1.7 e 1.8; perfil observability opcional. Imagens fixadas por versão/digest em releases. Variáveis exemplo: DB_URL/DB_USER/DB_PASSWORD, OIDC_ISSUER_URI/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET, APP_BASE_URL. Não escrever credenciais reais nem volumes do banco no Git.
 
 ## CI/CD — GitHub Actions
 

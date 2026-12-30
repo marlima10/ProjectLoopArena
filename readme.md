@@ -21,6 +21,7 @@ DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetiv
 | [Segurança](docs/SEGURANCA.md) | Identidade, autorização e integridade competitiva |
 | [Plano de testes](docs/PLANO_TESTES.md) | Estratégia, casos, metas e qualidade |
 | [DevOps](docs/DEVOPS.md) | Ambiente local, CI/CD, deploy e observabilidade |
+| [Imagem local](docs/IMAGEM_LOCAL.md) | Criar e testar a imagem do servidor no Docker Desktop |
 | [Roadmap](docs/ROADMAP.md) | Fases, dependências, critérios de entrega |
 | [Decisões técnicas](docs/DECISOES.md) | Decisões aprovadas e assuntos pendentes |
 | [Referências](docs/REFERENCIAS.md) | Documentos do projeto e documentação oficial |
@@ -66,6 +67,8 @@ Para executar o servidor depois do build, ainda na pasta `backend`:
 ```
 
 A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
+
+Para executar o servidor em um contêiner, sem instalar Java, siga o guia [Imagem local](docs/IMAGEM_LOCAL.md).
 
 ## PostgreSQL e Keycloak locais
 
