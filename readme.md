@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** especificação pré-implementação. Este pacote não contém um backend, frontend Angular, banco de dados, pipeline ou infraestrutura executáveis. As funcionalidades propostas não foram implementadas ou homologadas.
+**Estado:** especificação pré-implementação. Este repositório ainda não contém um backend, frontend Angular, banco de dados, pipeline ou infraestrutura executáveis. As funcionalidades propostas não foram implementadas ou homologadas.
 
 ## Documentos
 
@@ -25,24 +25,29 @@ DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetiv
 | [Decisões técnicas](docs/DECISOES.md) | Decisões aprovadas e assuntos pendentes |
 | [Referências](docs/REFERENCIAS.md) | Documentos do projeto e documentação oficial |
 
-Além dos documentos, há um [AGENTS.md](AGENTS.md) para o Codex e uma mudança inicial em [OpenSpec](openspec/changes/bootstrap-online-platform/proposal.md), com requisitos e tarefas propostas. Os requisitos ainda não foram arquivados como funcionalidades realizadas.
+Além dos documentos, há um [AGENTS.md](AGENTS.md) com as instruções para agentes de desenvolvimento e uma mudança inicial em [OpenSpec](openspec/changes/bootstrap-online-platform/proposal.md), com requisitos e tarefas propostas. Os requisitos ainda não foram arquivados como funcionalidades realizadas.
 
-## Como usar no GitHub
+## Simulador de referência
 
-1. Extraia o ZIP em uma pasta temporária.
-2. Copie ou mescle os arquivos para a raiz do seu repositório DiscStrike. Se já houver `README.md`, `AGENTS.md` ou `openspec/`, compare e mescle sem apagar o que estiver em uso.
-3. Mantenha o simulador 0.3 original como referência em `reference/simulator/DiscStrike.html` (cópia fornecida separadamente). Preserve os PDFs dos projetos técnicos e regulamento em `reference/documents/`, se desejar versionar essas referências.
-4. Confira os arquivos pendentes e faça commit da documentação:
+O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). Para usá-lo, abra o arquivo no navegador. Ele serve de referência de comportamento para o motor Java e deve ser preservado sem alterações; não é o backend do jogo.
 
-```powershell
-git status
-git add README.md AGENTS.md docs openspec
-git commit -m "docs: especificação inicial do DiscStrike Online"
-git push -u origin main
-```
+## Situação atual
 
-Se a branch ou o remoto do repositório tiverem outros nomes, adapte os comandos. Não inclua senhas, tokens, chaves ou arquivos privados.
+| Etapa | Estado |
+|---|---|
+| Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
+| Base Maven e motor de jogo (`backend/discstrike-engine`) | Próxima etapa, não iniciada |
+| Servidor, banco de dados e autenticação | Não iniciados |
+| Frontend Angular e tempo real | Não iniciados |
+
+O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-As decisões de stack, escopo e regras digitais foram aprovadas em 30/12/2026 e estão em [DECISOES.md](docs/DECISOES.md). O próximo passo é executar a mudança OpenSpec `bootstrap-online-platform` por etapas, começando pela fundação técnica. O backend terá Java 25 LTS, Spring Boot **4.2.1** e Maven, e o motor de jogo será um módulo Java independente.
+Criar a base Maven e o motor de jogo como módulo Java independente, sem Spring, com testes de paridade em relação ao simulador (parte da tarefa 1.2 e tarefas 2.1 a 2.6 do OpenSpec).
+
+Pré-requisito: **JDK 25 LTS**. O Maven será fornecido pelo Maven Wrapper, que ainda será criado. O backend usará Spring Boot **4.2.1**. Os comandos de build e execução serão incluídos aqui quando os projetos existirem.
+
+## Contribuição
+
+Leia o [AGENTS.md](AGENTS.md) antes de editar. Não inclua senhas, tokens, chaves ou arquivos privados no repositório.
