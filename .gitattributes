@@ -3,3 +3,5 @@ mvnw text eol=lf
 *.sh text eol=lf
 Dockerfile text eol=lf
 *.cmd text eol=crlf
+# Prettier checks for LF, also on Windows checkouts.
+frontend/** text=auto eol=lf
