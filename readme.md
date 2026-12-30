@@ -67,7 +67,7 @@ Para executar o servidor depois do build, ainda na pasta `backend`:
 
 A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
 
-A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) executa o mesmo `verify` em Linux e guarda os relatórios de testes e cobertura por 14 dias.
+A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) executa o mesmo `verify` em um runner próprio com Windows e guarda os relatórios de testes e cobertura por 14 dias.
 
 ## Contribuição
 

@@ -16,7 +16,9 @@ concurrency:
 jobs:
   verify:
     name: Build and test
-    runs-on: ubuntu-24.04
+    # Skips forks, but a fork can edit this file: outside contributors must also need approval in the repository settings.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 15
     defaults:
       run:
@@ -30,13 +32,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.5.1'
-          cache: maven
-          cache-dependency-path: |
-            backend/**/pom.xml
-            backend/.mvn/wrapper/maven-wrapper.properties
+          # No remote cache: the runner keeps its own local Maven repository.
 
       - name: Verify
-        run: ./mvnw -B -ntp verify
+        shell: cmd
+        run: mvnw.cmd -B -ntp verify
 
       - name: Upload test and coverage reports
         if: ${{ !cancelled() }}
