@@ -24,6 +24,11 @@ O servidor SHALL controlar 45 s de lançamento, 60 s de intervalo entre rodadas,
 - **WHEN** o relógio do servidor atinge o prazo sem lançamento aceito
 - **THEN** uma tentativa SHALL ser consumida sem criar disco e o próximo estado SHALL ser calculado pelas regras
 
+#### Scenario: Lançamento anulado por falha física
+
+- **WHEN** o motor sinaliza a primeira falha de estabilização de uma tentativa
+- **THEN** o servidor SHALL persistir o lançamento como anulado, restaurar o checkpoint anterior e conceder novo prazo de 45 s ao mesmo jogador
+
 #### Scenario: Intervalo antecipado
 
 - **WHEN** os dois jogadores marcam pronto durante o intervalo

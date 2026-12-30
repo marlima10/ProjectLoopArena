@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Nenhuma meta foi medida ainda.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 244 testes; o build falha abaixo de 90% das linhas. Os demais módulos ainda não foram medidos.
 
 ## Camadas
 
@@ -27,7 +27,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | PHY-05 | Discos coincidentes / canto / aglomeração | normal fallback determinística, sem NaN/Infinity, dentro dos limites após solver com tolerância |
 | PHY-06 | Replay mesmo checkpoint/config/comando | mesmo placar e estados dentro da tolerância |
 | PHY-07 | Paridade com fixtures JS 0.3 | alvos e movimentos equivalentes com tolerância inicial proposta 1 mm posição final e pontuação idêntica nos casos não ambíguos; investigar divergências |
-| PHY-08 | Falha de estabilização | erro de recuperação, sem resultado fabricado |
+| PHY-08 | Falha de estabilização em 5.400 ticks | sinalizar falha, sem resultado fabricado |
 | RULE-01 | Centro, anéis, fronteira exata, região mais alta tocada | 5/3/2/1/0 corretos; próprio alvo não pontua |
 | RULE-02 | Disco na zona adversária, inclusive fronteira | retirar após parada e recalcular |
 | RULE-03 | Defesa, não cruzar centro | permanece em jogo |
@@ -39,6 +39,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | RULE-09 | Lançamento em simulação / fora de turno | recusar, sem consumo adicional |
 | RULE-10 | Desconexão de um jogador | relógio segue; volta antes de 60 s continua; após 60 s perde por abandono, depois de concluir simulação em andamento |
 | RULE-11 | Desconexão dos dois jogadores | aguardar o prazo do segundo; se voltar, vence; se não, abandonada sem vencedor |
+| RULE-12 | Falha física na mesma tentativa | 1ª: discos restaurados, tentativa não consumida, mesma vez; 2ª seguida: encerra sem vencedor; lançamento liquidado zera a contagem |
 | AUTH-01 | Identidade ausente / recurso de outro usuário | 401/403/404 conforme política |
 | AUTH-02 | CSRF REST e CONNECT ausente | rejeitar |
 | AUTH-03 | Assinatura WS partida privada alheia e SEND em /topic | negar sem vazamento |
@@ -52,9 +53,13 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | E2E-01 | Dois jogadores criam/entram/prontos, iniciam | estado inicial idêntico nos clientes |
 | E2E-02 | Lançamento válido e resultado | ambos visualizam mesmas posições e pontuação oficial |
 | E2E-03 | Dispositivo menor/teclado | controles acessíveis, sem overflow indevido; precisão de input |
-| E2E-05 | Mira online | só linha curta inicial, sem rebotes/posição final nem mira automática; turno inicia neutro |
+| E2E-05 | Mira online | só linha inicial de 250 mm, sem rebotes/posição final nem mira automática; turno inicia neutro |
 | E2E-04 | Treino local | sem atualizar resultados online; desfazer isolado |
 | LOAD-01 | Carga gradual 10→50→100 partidas simultâneas | medir CPU, RAM, atraso de tick e filas; meta preliminar não capacidade garantida |
+
+### Situação da matriz
+
+O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. RULE-07 e RULE-08 estão cobertas nas transições; os prazos de 60 s e 45 s dependem do relógio do servidor. RULE-10 e RULE-11 (desconexão) serão testadas na tarefa 4.4.
 
 ## Metas iniciais de desempenho (hipóteses)
 

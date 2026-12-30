@@ -37,7 +37,7 @@ Dentro do server, organizar por domínio: `auth`, `player`, `lobby`, `match`, `r
 
 ## Fronteiras
 
-- O núcleo recebe um estado imutável ou cópia controlada, `ShotCommand` validado e `PhysicsConfig` versionado. Emite estados/resultado e eventos; sem I/O.
+- O núcleo recebe um estado imutável ou cópia controlada, `LaunchCommand`, que ele mesmo valida, e `PhysicsConfig` e `MatchRules` versionados. Devolve novos estados e resultados, que o servidor converte em eventos; sem I/O.
 - O servidor resolve o usuário autenticado, equipe, turno, prazo, versão e posição permitida. IDs, timestamps, políticas de reconexão e transações são responsabilidades de aplicação.
 - O frontend envia comandos, recebe snapshots oficiais, interpola posições (Canvas), exibe relógio estimado pelo servidor e mostra online só uma linha curta de mira, como assistência não vinculante.
 - Não há persistência a cada frame; somente checkpoints estáveis, comandos aceitos, eventos duráveis e resultados.

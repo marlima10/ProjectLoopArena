@@ -1,0 +1,3 @@
+# The Maven Wrapper must keep the line endings of its platform.
+mvnw text eol=lf
+*.cmd text eol=crlf

@@ -20,7 +20,7 @@ Origem da API: canto superior esquerdo da área útil vista de cima; x cresce pa
 
 1. 1 × 1 ou 2 × 2; MVP online 1 × 1. Oito discos regulares por equipe.
 2. Sorteio da primeira equipe no servidor; depois, alternância da equipe inicial a cada rodada. Lançamentos alternados.
-3. Até 45 s por lançamento a partir da liberação do turno. O jogador indica posição, ângulo relativo ao ataque, força e giro experimental. O motor calcula a trajetória. Online, a mira mostra só uma linha curta na direção inicial e o turno começa com valores neutros; previsão completa e "Mirar no centro" existem só no treino.
+3. Até 45 s por lançamento a partir da liberação do turno. O jogador indica posição, ângulo relativo ao ataque, força e giro experimental. O motor calcula a trajetória. Online, a mira mostra só uma linha de 250 mm (valor configurável) na direção inicial e o turno começa com valores neutros; previsão completa e "Mirar no centro" existem só no treino.
 4. Pontuação dinâmica: discos ficam na mesa, sofrem colisões, rebotes e defesas; ao estabilizar, remover discos adversários cujo centro esteja na própria zona de lançamento, então recalcular.
 5. São 16 lançamentos regulares. Se empate, cada equipe lança um disco extra (par completo); repetir até haver vencedor. O primeiro do par segue a equipe que iniciou a rodada. No digital a reserva é virtual e ilimitada; situação a confirmar para o jogo físico.
 6. Ao final, vence quem tiver mais pontos. Primeira equipe a 3 rodadas vencidas ganha, no máximo 5 rodadas regulares do confronto.
@@ -55,6 +55,8 @@ stateDiagram-v2
     ROUND_INTERVAL --> AIMING: 60 s ou ambos prontos / nova rodada
     SIMULATING --> FINISHED: terceira vitória
     AIMING --> FINISHED: terceira vitória após timeout
+    SIMULATING --> AIMING: 1ª falha física / repetir lançamento
+    SIMULATING --> ABANDONED: 2ª falha física seguida / sem vencedor
     AIMING --> ABANDONED: desistência / regra de desconexão
     ROUND_INTERVAL --> ABANDONED: desistência / regra de desconexão
     FINISHED --> [*]
@@ -70,8 +72,9 @@ A fase `SIMULATING` bloqueia novos comandos. Em desconexão durante simulação,
 - Tentativas duplicadas com mesmo commandId são recuperadas sem execução adicional.
 - Desconexão: tolerância de 60 s desde a detecção de perda de conexão, sem pausa do relógio competitivo; após tolerância, perda administrativa por abandono quando não houver simulação em andamento. Registrar motivo e separar de vitória por 3 rodadas.
 - Dois jogadores ausentes: se um esgota a tolerância com o outro também desconectado, aguardar o prazo do outro. Se ele voltar, vence; se não, partida abandonada sem vencedor. Efeitos em ranking devem ser definidos antes de partidas ranqueadas.
+- Falha física: lançamento que não estabiliza em 30 s simulados é anulado; discos restaurados, tentativa não consumida e mesma vez com novos 45 s. Segunda falha na mesma tentativa encerra a partida sem vencedor (`PHYSICS_FAILURE`).
 - Treino local: relógio opcional, desfazer permitido; não altera histórico competitivo ou ranking.
 
 ## Pendências
 
-Validar empiricamente física, tolerâncias de fronteira, lances inválidos físicos, comprimento da linha de mira curta, política de partidas ranqueadas, espectador e regras oficiais de torneio. Não alterar essas decisões silenciosamente.
+Validar empiricamente física, tolerâncias de fronteira, lances inválidos físicos, ajuste da linha de mira de 250 mm, política de partidas ranqueadas, espectador e regras oficiais de torneio. Não alterar essas decisões silenciosamente.

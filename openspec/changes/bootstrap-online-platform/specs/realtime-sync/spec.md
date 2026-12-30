@@ -21,7 +21,7 @@ O cliente SHALL descartar frames antigos/duplicados, reconciliar lacunas de even
 
 ### Requirement: Assistência de mira limitada
 
-Em partidas online, a interface SHALL mostrar somente uma linha curta na direção inicial do lançamento e SHALL NOT oferecer previsão de rebotes, contatos ou posição final, nem mira automática.
+Em partidas online, a interface SHALL mostrar somente uma linha curta, com 250 mm por padrão e comprimento configurável, na direção inicial do lançamento e SHALL NOT oferecer previsão de rebotes, contatos ou posição final, nem mira automática.
 
 #### Scenario: Início do turno online
 
