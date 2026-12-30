@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 244 testes; o build falha abaixo de 90% das linhas. Os demais módulos ainda não foram medidos.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 244 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 11 testes e mínimo de 80% das linhas no build. O frontend ainda não foi medido.
 
 ## Camadas
 

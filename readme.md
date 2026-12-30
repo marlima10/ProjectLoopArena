@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado. O servidor, o frontend Angular, o banco de dados, o pipeline e a infraestrutura ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O frontend Angular, o banco de dados, a autenticação, o pipeline e a infraestrutura ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -37,14 +37,15 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
-| Servidor, banco de dados e autenticação | Próxima etapa, não iniciados |
+| Servidor (`backend/discstrike-server`) | Base mínima criada, sem API de jogo |
+| Banco de dados e autenticação | Próxima etapa, não iniciados |
 | Frontend Angular e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Criar o módulo `discstrike-server` com Spring Boot **4.2.1** (restante da tarefa 1.2) e a configuração local com PostgreSQL e Keycloak (tarefa 1.4).
+Automatizar o build do backend na CI (parte da tarefa 1.5) e criar a configuração local com PostgreSQL e Keycloak (tarefa 1.4).
 
 ## Build e testes do backend
 
@@ -56,7 +57,15 @@ $env:JAVA_HOME = "C:\caminho\do\jdk-25"
 .\mvnw.cmd verify
 ```
 
-Nos demais ambientes, use `./mvnw verify`. O relatório de cobertura fica em `backend/discstrike-engine/target/site/jacoco/index.html`.
+Nos demais ambientes, use `./mvnw verify`. O relatório de cobertura de cada módulo fica em `target/site/jacoco/index.html`.
+
+Para executar o servidor depois do build, ainda na pasta `backend`:
+
+```powershell
+& "$env:JAVA_HOME\bin\java.exe" -jar discstrike-server\target\discstrike-server-0.1.0-SNAPSHOT.jar
+```
+
+A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
 
 ## Contribuição
 
