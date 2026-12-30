@@ -49,6 +49,7 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | SHOT_STARTED | durável | shotId, team, attempt, commandId quando autorizado |
 | GAME_STATE_UPDATED | efêmero | shotId, frameSeq, tick, discos |
 | SHOT_SETTLED | durável | shotId, discos finais, score, removidos, métricas |
+| SHOT_VOIDED | durável | shotId, team, attempt, motivo, discos restaurados |
 | TURN_EXPIRED | durável | team, attempt, motivo |
 | TIE_BREAK_STARTED | durável | extraPair, limite por equipe, starterTeam |
 | ROUND_FINISHED | durável | winnerTeam, score, roundWins, intervalEndsAt |

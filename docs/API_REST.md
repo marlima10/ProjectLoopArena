@@ -46,7 +46,7 @@ Retornar código de convite somente ao proprietário no fluxo de criação/regen
 |---|---|---|
 | GET | /matches/{matchId} | 200 snapshot completo autorizado, versão e seq atual |
 | POST | /matches/{matchId}/shots | 202 comando aceito com shotId; 200 duplicata aceita previamente; 409 conflito |
-| GET | /matches/{matchId}/shots/{shotId} | 200 estado ACCEPTED/SETTLED/FAILED_RECOVERY e resultado disponível |
+| GET | /matches/{matchId}/shots/{shotId} | 200 estado ACCEPTED/SETTLED/VOIDED/FAILED_RECOVERY e resultado disponível |
 | GET | /matches/{matchId}/events?afterSeq=0&limit=100 | 200 página de eventos duráveis; lacuna expirada exige snapshot |
 | PUT | /matches/{matchId}/round-ready | 200 estado; corpo {roundNumber} com a rodada encerrada; só em ROUND_INTERVAL, idempotente e sem desfazer; ambos prontos antecipam a próxima rodada |
 | POST | /matches/{matchId}/resign | 200/202 transição de abandono; idempotente pelo estado |
@@ -78,7 +78,7 @@ O usuário/equipe são inferidos da sessão. A direção de ataque é determinad
 }
 ```
 
-HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta.
+HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta. `VOIDED` indica lançamento anulado por falha física (ADR 019): a nova tentativa exige outro commandId e a versão atual.
 
 ### Snapshot GET (exemplo resumido)
 

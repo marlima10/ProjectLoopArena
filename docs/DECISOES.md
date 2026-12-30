@@ -1,6 +1,6 @@
 # Registro de decisões arquiteturais (ADR)
 
-Data de criação: 30/12/2026. ADRs 002 a 016 aprovadas pelo responsável em 30/12/2026. Aprovação não significa implementação. Mudanças posteriores exigem nova decisão registrada.
+Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/12/2026. Aprovação não significa implementação. Mudanças posteriores exigem nova decisão registrada.
 
 | ADR | Decisão | Estado | Motivação / alternativa |
 |---|---|---|---|
@@ -20,6 +20,9 @@ Data de criação: 30/12/2026. ADRs 002 a 016 aprovadas pelo responsável em 30/
 | 014 | Online: linha de mira curta, sem mira automática; giro inicial liberado de -360 a 360 °/s | Aceita | Preserva a precisão; previsão completa e "Mirar no centro" só no treino |
 | 015 | Intervalo online de 60 s, antecipado se ambos marcarem pronto | Aceita | Ritmo digital; substitui os 180 s do regulamento v1.0 somente no online |
 | 016 | Desconexão: 60 s de tolerância sem pausar o relógio; ausência dupla sem vencedor | Aceita | Evita ganhar tempo com quedas; alternativas: 120 s ou pausa do relógio |
+| 017 | Linha de mira online de 250 mm, configurável | Aceita, valor ajustável | Igual à profundidade da zona de lançamento; alternativas: 150 ou 400 mm; ajustar após teste de jogabilidade |
+| 018 | Antes de abrir ao público: verificação de e-mail, recuperação de senha e bloqueio por tentativas no Keycloak | Aceita | Exige serviço de envio de e-mail; login com Google fica para depois |
+| 019 | Lançamento que não estabiliza em 30 s simulados é anulado e repetido; segunda falha seguida encerra a partida sem vencedor | Aceita | Não fabrica resultado; alternativas: congelar os discos e pontuar, ou encerrar na primeira falha |
 
 ## Regras digitais aprovadas em 30/12/2026
 
@@ -28,13 +31,16 @@ Data de criação: 30/12/2026. ADRs 002 a 016 aprovadas pelo responsável em 30/
 - **Lançamento inválido:** rejeitado sem consumir tentativa, com o relógio correndo.
 - **Mira:** só a direção inicial, sem rebotes, contatos ou posição final. Cada turno começa com valores neutros. A previsão roda no cliente, portanto o servidor não impede um cliente modificado de calcular a trajetória; reavaliar antes de ranking.
 - **Desconexão:** quem não voltar em 60 s perde por abandono. Se o adversário também estiver desconectado nesse momento, aguarda-se o prazo dele: se voltar, vence; se não, a partida termina abandonada sem vencedor.
+- **Falha física:** se os discos não estabilizarem em 30 s simulados (5.400 ticks), o lançamento é anulado, os discos voltam ao estado anterior e o mesmo jogador recebe a vez com novos 45 s, sem perder a tentativa. Se o novo lançamento da mesma tentativa também falhar, a partida termina sem vencedor, com o motivo `PHYSICS_FAILURE`. Tudo fica registrado.
+
+**Efeito no contrato (ADR 019):** estado `VOIDED` do lançamento e evento `SHOT_VOIDED`, derivação técnica a confirmar na implementação (tarefas 4.3 e 4.4).
 
 **Efeito no contrato:** antecipar o intervalo exige um comando de prontidão. O desenho `PUT /matches/{matchId}/round-ready` e o evento `ROUND_READY_CHANGED` são derivação técnica da ADR 015, a confirmar na implementação (tarefa 4.4).
 
 ## Questões abertas (decisão humana)
 
-1. Comprimento exato da linha de mira curta; definir com teste de jogabilidade.
-2. Requisitos de conta em produção: verificação de e-mail, recuperação de senha, login social e segurança do Keycloak.
+1. Confirmar os 250 mm da linha de mira com teste de jogabilidade.
+2. Escolher o serviço de envio de e-mail e os limites do bloqueio por tentativas, antes da abertura pública.
 3. Política de ranking e penalidade por abandono, antes de qualquer partida ranqueada. Sem Elo no MVP.
 4. Provedor/hospedagem, orçamento e escala, somente após benchmark.
 5. Tolerâncias e padronização física com o protótipo; o cálculo não vale como certificação.

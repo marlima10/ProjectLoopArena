@@ -15,8 +15,10 @@ Simulador 0.3 usa física 2D de discos Loop, Canvas e estados de partida locais.
 - **Rede:** comandos REST duráveis, WS STOMP eventos e frames completos ~20 Hz. Cliente interpola, não decide pontuação. Ver docs/API_REST.md e docs/WEBSOCKET.md.
 - **Estado:** coordenador exclusivo por partida, transações curtas e commandId + hash + stateVersion; PostgreSQL checkpoints/eventos, não frames. Commit precede publicação; recuperação determinística ou bloqueio explícito.
 - **Segurança:** sessão same-origin OIDC BFF com Keycloak, autorização membership, CSRF REST/CONNECT e origin, deny-by-default para SEND; sem tokens no JS.
+- **Falha física:** limite de 5.400 ticks por lançamento; o motor sinaliza a falha e a regra de partida anula e repete uma vez, encerrando sem vencedor na segunda falha seguida. Alternativa rejeitada: congelar os discos e pontuar, por fabricar resultado.
+- **Contas:** verificação de e-mail, recuperação de senha e bloqueio por tentativas são configuração do Keycloak, exigidos antes da abertura pública e não no desenvolvimento local.
 - **Deploy:** Docker Compose single-node, Nginx, CI; Redis/broker/K8s adiados. Actuator restrito, logs e métricas sem segredos.
-- **UI:** Angular Canvas e controles com teclado/touch, identidade de cores oficial, servidor dita prazo. Online, só linha de mira curta, sem mira automática. Não retirar treino local original enquanto não houver substituto.
+- **UI:** Angular Canvas e controles com teclado/touch, identidade de cores oficial, servidor dita prazo. Online, só linha de mira de 250 mm (configurável), sem mira automática. Não retirar treino local original enquanto não houver substituto.
  
 ## Risks / Trade-offs
 
@@ -32,4 +34,4 @@ Não há banco online legado a migrar. Criar baseline Flyway, dados dev sintéti
 
 ## Open Questions
 
-ADRs 002–016 aprovadas em 30/12/2026. Restam o comprimento da linha de mira curta, os requisitos de conta em produção e o contrato final de prontidão no intervalo; ver docs/DECISOES.md. Não habilitar partidas ranqueadas enquanto pendências não forem ratificadas.
+ADRs 002–019 aprovadas em 30/12/2026. Restam o ajuste da linha de mira por teste de jogabilidade, o serviço de e-mail e os contratos finais de prontidão no intervalo e de lançamento anulado; ver docs/DECISOES.md. Não habilitar partidas ranqueadas enquanto pendências não forem ratificadas.

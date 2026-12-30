@@ -5,6 +5,7 @@
 ## Autenticação e sessão
 
 - Spring Security OAuth2 Client, login por redirecionamento. Validar issuer, assinatura, state, nonce e configuração de redirect URI; usar PKCE conforme configuração/provedor. Identificar usuário por issuer+subject; e-mail pode mudar.
+- Antes da abertura pública (ADR 018), o realm de produção exige verificação de e-mail, recuperação de senha e bloqueio por tentativas (brute force detection). Credenciais SMTP ficam fora do Git. Respostas não devem revelar se um e-mail está cadastrado.
 - Sessão opaca server-side; não disponibilizar tokens no JavaScript ou localStorage. Cookie Secure em produção, HttpOnly, SameSite adequado ao fluxo; rotacionar sessão e expirar inatividade. Ambiente local pode usar configuração segura de desenvolvimento separada sem relaxar produção.
 - CSRF em endpoints mutáveis e CONNECT STOMP. Origin exata no WebSocket; não permitir wildcard com credenciais. CORS não substitui autorização.
 - Logout POST protegido e revogação de inscrições WS; revalidar autorização quando o papel/estado da sessão mudar.
