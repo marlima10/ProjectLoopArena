@@ -69,7 +69,9 @@ Para executar o servidor depois do build, ainda na pasta `backend`:
 
 A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
 
-A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) executa o mesmo `verify` em um runner próprio com Windows e guarda os relatórios de testes e cobertura por 14 dias.
+O `verify` também falha se o compilador emitir avisos ou se o código violar as regras de arquitetura (ArchUnit).
+
+A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) e o [Frontend CI](.github/workflows/frontend-ci.yml) executam essas verificações em um runner próprio com Windows e guardam os relatórios por 14 dias.
 
 Para executar o servidor em um contêiner, sem instalar Java, siga o guia [Imagem local](docs/IMAGEM_LOCAL.md).
 
@@ -80,11 +82,13 @@ Pré-requisito: **Node.js 24.15 ou mais novo da linha 24**, com npm 11. As vers�
 ```powershell
 cd frontend
 npm ci
+npm run format:check
+npm run lint
 npm run test:ci
 npm run build
 ```
 
-O relatório de cobertura fica em `frontend/coverage`; os testes falham abaixo de 70% das linhas. O resultado do build fica em `frontend/dist`.
+Se a formatação falhar, `npm run format` a corrige. O relatório de cobertura fica em `frontend/coverage`; os testes falham abaixo de 70% das linhas. O resultado do build fica em `frontend/dist`.
 
 Para abrir a interface durante o desenvolvimento, use `npm start` e acesse <http://localhost:4200>. As chamadas a `/api`, `/ws`, `/oauth2` e `/login/oauth2` são encaminhadas ao servidor na porta 8080, que precisa estar em execução para respondê-las.
 

@@ -1,6 +1,6 @@
 # Infraestrutura, DevOps e operação
 
-**Plano proposto.** Já existe o workflow do backend (`.github/workflows/backend-ci.yml`); os arquivos Docker e os demais workflows ainda não foram criados. Ambiente previsto para rodar no Windows/Ubuntu com Docker e localmente no repositório GitHub. Inicialmente um único nó, sem Kubernetes.
+**Plano proposto.** Já existem os workflows do backend e do frontend (`.github/workflows`), o Compose com PostgreSQL e Keycloak e a imagem do servidor; o restante ainda não foi criado. Ambiente previsto para rodar no Windows/Ubuntu com Docker e localmente no repositório GitHub. Inicialmente um único nó, sem Kubernetes.
 
 ## Ambiente local
 
@@ -21,7 +21,7 @@ O `docker-compose.yml` já traz PostgreSQL 18.7 e Keycloak 26.8.4, com healthche
 
 1. **Pull request:** backend Java 25 + Maven Wrapper, frontend Node compatível com Angular 22 + npm ci, cache de dependências, `mvnw verify`, testes frontend/Playwright conforme ambiente, build, cobertura, validação de contrato, lint/format e análise de dependências.
 2. PostgreSQL/Testcontainers em runner Linux com Docker; fixtures sintéticas. Publicar relatórios JUnit e JaCoCo como artefatos, sem expor credenciais.
-   O workflow do backend roda em todo pull request e em push na `main`, sem filtro de pastas, para poder ser uma checagem obrigatória. As actions são fixadas pelo hash do commit. A execução usa um runner próprio com Windows, que precisa estar ligado; PRs de forks não rodam nele. Testes que dependem de contêineres Linux (Testcontainers) exigirão Docker nesse runner ou a volta ao runner Linux do GitHub.
+   Os workflows do backend e do frontend rodam em todo pull request e em push na `main`, sem filtro de pastas, para poderem ser checagens obrigatórias. As actions são fixadas pelo hash do commit. A execução usa um runner próprio com Windows, que precisa estar ligado; PRs de forks não rodam nele. Testes que dependem de contêineres Linux (Testcontainers) exigirão Docker nesse runner ou a volta ao runner Linux do GitHub.
 3. Branch `main` protegida: revisão e checagens obrigatórias. Não publicar build de PR não confiável com secrets; permissões mínimas do GITHUB_TOKEN. Fixar versões das actions confiáveis.
 4. **Release:** build das imagens, tag semântica + commit SHA, scanner de dependências/imagem, publicação opcional em GHCR após configuração e autorização. Nunca depender só de `latest`.
 5. **Deploy:** ambiente staging primeiro, backup verificado antes de migration relevante, validação de health/ smoke test REST/WS / login / partida; promoção manual para produção no início.
