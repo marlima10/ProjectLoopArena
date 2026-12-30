@@ -1,6 +1,6 @@
 # Infraestrutura, DevOps e operação
 
-**Plano proposto**, ainda sem arquivos Docker/CI executáveis. Ambiente previsto para rodar no Windows/Ubuntu com Docker e localmente no repositório GitHub. Inicialmente um único nó, sem Kubernetes.
+**Plano proposto.** Já existe o workflow do backend (`.github/workflows/backend-ci.yml`); os arquivos Docker e os demais workflows ainda não foram criados. Ambiente previsto para rodar no Windows/Ubuntu com Docker e localmente no repositório GitHub. Inicialmente um único nó, sem Kubernetes.
 
 ## Ambiente local
 
@@ -21,6 +21,7 @@ Portas parametrizáveis para evitar conflito; em produção apenas Nginx exposto
 
 1. **Pull request:** backend Java 25 + Maven Wrapper, frontend Node compatível com Angular 22 + npm ci, cache de dependências, `mvnw verify`, testes frontend/Playwright conforme ambiente, build, cobertura, validação de contrato, lint/format e análise de dependências.
 2. PostgreSQL/Testcontainers em runner Linux com Docker; fixtures sintéticas. Publicar relatórios JUnit e JaCoCo como artefatos, sem expor credenciais.
+   O workflow do backend roda em todo pull request e em push na `main`, sem filtro de pastas, para poder ser uma checagem obrigatória. As actions são fixadas pelo hash do commit.
 3. Branch `main` protegida: revisão e checagens obrigatórias. Não publicar build de PR não confiável com secrets; permissões mínimas do GITHUB_TOKEN. Fixar versões das actions confiáveis.
 4. **Release:** build das imagens, tag semântica + commit SHA, scanner de dependências/imagem, publicação opcional em GHCR após configuração e autorização. Nunca depender só de `latest`.
 5. **Deploy:** ambiente staging primeiro, backup verificado antes de migration relevante, validação de health/ smoke test REST/WS / login / partida; promoção manual para produção no início.
