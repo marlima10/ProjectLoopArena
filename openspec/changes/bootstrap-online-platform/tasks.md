@@ -1,0 +1,50 @@
+## 1. Fundação e decisões
+
+- [x] 1.1 Revisar stack/ADRs e decidir IdP, regras digitais e escopo MVP com responsável.
+- [ ] 1.2 Inicializar Maven Wrapper, parent Boot 4.2.1, Java 25, módulos engine/server; testes mínimos.
+- [ ] 1.3 Inicializar Angular 22, CLI/Node/TS compatíveis e scripts, lockfile, layout DiscStrike.
+- [ ] 1.4 Criar configuração local, Docker Compose PostgreSQL/Keycloak, Nginx dev/proxy e .env.example sem segredos.
+- [ ] 1.5 Criar CI, JaCoCo, testes, ArchUnit, lint e README de execução; rodar build real.
+
+## 2. Engine Java
+
+- [ ] 2.1 Criar value objects e config versionada, unidades e validação.
+- [ ] 2.2 Portar scoring, zonas, posições válidas e fronteiras com testes JUnit.
+- [ ] 2.3 Portar integração fixed-step, colisões, restituição, giro e atrito; métricas.
+- [ ] 2.4 Implementar regra de turno, 8 tentativas, desempate, intervalo e melhor de cinco (relógio externo).
+- [ ] 2.5 Extrair fixtures autorizadas do simulador 0.3; testar paridade, determinismo e degenerações.
+- [ ] 2.6 Medir cobertura e validar critérios PHY/RULE do plano de testes.
+
+## 3. Identidade e salas
+
+- [ ] 3.1 Definir migrations player, room, room_member, match e restantes; Testcontainers PostgreSQL.
+- [ ] 3.2 Integrar Spring Security OIDC/BFF, sessão, CSRF e perfil autorizado; testes de acesso.
+- [ ] 3.3 Implementar lobby/sala pública e privada, convite opaco, capacidade 2, prontidão e owner.
+- [ ] 3.4 Implementar início da partida, sorteio persistido e checkpoint inicial.
+- [ ] 3.5 Documentar rotas e garantir autorização por recurso, testes de concorrência de entrada.
+
+## 4. Comandos e persistência
+
+- [ ] 4.1 Implementar coordenador serial, agregado/versionamento, deadline UTC e scheduler.
+- [ ] 4.2 Implementar POST shots validado, commandId + hash e retorno 202 durável; testar retries/corridas.
+- [ ] 4.3 Runner de ticks fora de transação e checkpoint/score/turno em commit de liquidação.
+- [ ] 4.4 Implementar timeout, intervalo de 60 s com prontidão dos dois jogadores, resultado, desistência e desconexão (ADRs 015 e 016).
+- [ ] 4.5 Implementar GET snapshot, shot, eventos e histórico; recuperação após falha.
+- [ ] 4.6 Validar contratos, códigos de erro, transações, restart e cobertura.
+
+## 5. Realtime e frontend
+
+- [ ] 5.1 Configurar WebSocket/STOMP same-origin, CSRF CONNECT, membership em SUBSCRIBE e negar SEND ao broker.
+- [ ] 5.2 Publicar eventos duráveis pós-commit e frames completos limitados ~20 Hz.
+- [ ] 5.3 Implementar telas login/perfil/lobby, sala/prontidão e controles Canvas com linha de mira curta, sem mira automática (ADR 014).
+- [ ] 5.4 Consumo de snapshots, interpolação, placar e relógio server-authoritative.
+- [ ] 5.5 Reconexão, buffer/ordem/deduplicação, GET snapshot e retry commandId sem duplicar.
+- [ ] 5.6 Testar dois contextos de navegador, teclado/touch e autorização. Preservar simulador original.
+
+## 6. Beta e aceite
+
+- [ ] 6.1 Executar mvnw verify, frontend tests/build, Playwright, integração e testes de segurança.
+- [ ] 6.2 Medir carga inicial, CPU/GC, latência e atraso de tick; ajustar sem alterar física silenciosamente.
+- [ ] 6.3 Configurar health/metrics, logs e backup/restauração em staging.
+- [ ] 6.4 Revisar documentação/contratos, resolver ou documentar pendências e resultados reais.
+- [ ] 6.5 Validar mudança OpenSpec, finalizar critérios de aceite; arquivar somente após aprovação e execução real.

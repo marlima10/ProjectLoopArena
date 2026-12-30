@@ -1,0 +1,62 @@
+# Modelagem de dados
+
+**Modelo lógico proposto para PostgreSQL**, não DDL executado. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+
+## Entidades e relacionamentos
+
+```mermaid
+erDiagram
+    PLAYER ||--o{ ROOM_MEMBER : joins
+    ROOM ||--o{ ROOM_MEMBER : contains
+    ROOM ||--o{ MATCH : hosts
+    MATCH ||--o{ MATCH_PLAYER : assigns
+    PLAYER ||--o{ MATCH_PLAYER : plays
+    MATCH ||--o{ ROUND : contains
+    ROUND ||--o{ SHOT : contains
+    MATCH_PLAYER ||--o{ SHOT : performs
+    MATCH ||--o{ MATCH_EVENT : records
+    MATCH ||--o{ MATCH_CHECKPOINT : stores
+```
+
+## Tabelas MVP
+
+| Tabela | Campos essenciais (tipos lógicos) | Regras |
+|---|---|---|
+| `player` | id UUID PK, oidc_issuer text, oidc_subject text, display_name varchar(32), status, created_at, updated_at | unique (issuer, subject); não guardar senha ou tokens no perfil |
+| `room` | id UUID, owner_player_id FK, name varchar(60), visibility PUBLIC/PRIVATE, mode SINGLE, status, invite_code_hash nullable, invite_expires_at nullable, version bigint, created_at | convite aleatório opaco, hash no banco, prazo; proibir entrada quando cheia/em partida |
+| `room_member` | room_id, player_id, seat smallint, ready bool, joined_at | PK(room_id,player_id); unique(room_id,seat); 2 vagas no MVP |
+| `match` | id, room_id FK, status, ruleset_version, physics_version, physics_config jsonb, starter_team, current_team, round_no, state_version bigint, event_seq bigint, deadline_at nullable, winner_team nullable, end_reason, started_at, ended_at | versionamento otimista e autoritativo; guardar versões de física/regras imutáveis |
+| `match_player` | id, match_id, player_id, team RED/BLUE, member_order, role PLAYER, joined_at | unique(match_id,player_id); unique(match_id,team,member_order); congelar lista ao iniciar |
+| `round` | id, match_id, number smallint, starter_team, red_side LEFT/RIGHT, status, red_score, blue_score, winner_team, regular_limit=8, extra_pairs, red_next_ready bool, blue_next_ready bool, started_at, ended_at | unique(match_id,number); 1..5 para rodadas |
+| `shot` | id, match_id, round_id, match_player_id, team, team_attempt, command_id UUID, body_hash, request_state_version, accepted_state_version, kind LAUNCH/TIMEOUT, x_mm,y_mm,angle_deg,power_pct,spin_deg_s, status, result jsonb, accepted_at, settled_at | unique(match_id,match_player_id,command_id); unique(round_id,team,team_attempt); campos do lançamento nulos para timeout |
+| `match_checkpoint` | id, match_id, state_version, last_event_seq, last_settled_shot_id nullable, state jsonb, created_at | unique(match_id,state_version); snapshot absoluto estável; consultar último por versão |
+| `match_event` | id UUID, match_id, event_seq bigint, state_version, event_type, schema_version, payload jsonb, occurred_at | unique(match_id,event_seq); log ordenado durável, publicar após commit |
+ 
+Os tipos de `status`, `end_reason` e `event_type` devem ser validados em domínio e constraints. Coordenadas e comandos da API podem usar numeric de precisão definida; o checkpoint de física usa formato JSON versionado com valores finitos e unidade explícita. Evitar duplicar dados sem necessidade: placar da rodada, vitórias e limite de discos são parte do checkpoint/estado; projeções em tabela podem ser atualizadas atomicamente.
+
+### Índices sugeridos
+
+- `room(status, visibility, created_at)` para lobby; `room_member(player_id)`.
+- `match(room_id, started_at)`; `match(status, deadline_at)` para recuperação/expiração; `match_player(player_id, match_id)` para histórico.
+- `shot(match_id, accepted_at)`, `shot(round_id, team, team_attempt)`; `match_checkpoint(match_id,state_version DESC)`.
+- `match_event(match_id,event_seq)` (já coberto pela unique); definir retenção e arquivo de eventos sem comprometer a reconstrução.
+- Não indexar todo JSONB sem consulta real. Revisar EXPLAIN e carga antes de otimizar.
+
+## Transação e recuperação
+
+1. Resolver usuário, membership, turno, deadline, limites e versão sob coordenação serial da partida.
+2. Consultar duplicata por command_id e hash canônico dos campos do comando; se idêntica, recuperar a aceitação existente; se diferente, 409.
+3. Em transação curta, bloquear/verificar versão do agregado, persistir `shot` ACCEPTED, incrementar contador de tentativa e estado SIMULATING, gravar evento durável. Commit antes de responder 202.
+4. Executar tick fora da transação com configuração congelada. Nenhuma linha por frame.
+5. Após estabilização, em nova transação, atualizar shot SETTLED, resultado, checkpoint, rodada, partida e eventos. Publicar após commit.
+6. Restart: procurar agregados em SIMULATING e lançamento ACCEPTED sem liquidação. Reconstituir a partir do checkpoint anterior e comando aceito usando a mesma versão da engine/config. Se incompatível, bloquear e sinalizar recuperação, sem inventar resultado. Reenvio de eventos em caso de falha é deduplicado pelo consumidor.
+
+No início de toda partida e transição de rodada, criar checkpoint estável, inclusive quando não houve lançamento. Timeouts também são comandos/eventos duráveis, sem posição/velocidade. Não usar representação financeira ou pontos do frontend.
+
+## Evolução após MVP
+
+`rating` (player_id, queue, rating, version), `rating_change` (match_id,player_id unique; rating_before/after), `tournament`, `tournament_entry`, `tournament_match`, `cosmetic`, `player_inventory`, `friendship`. Aplicar classificação apenas uma vez por partida concluída segundo política aprovada; não implementar essas tabelas agora.
+
+## Privacidade e manutenção
+
+Guardar só identidade necessária e nome público; dados de autenticação ficam no IdP. Não armazenar IP/headers sem finalidade aprovada. Definir retenção, exportação/remoção/anonimização e backup com restauração testada. Segredos em variáveis/secret manager, nunca migration ou seed real. Em dev usar dados sintéticos.

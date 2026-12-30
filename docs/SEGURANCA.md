@@ -1,0 +1,45 @@
+# Segurança e integridade competitiva
+
+**Desenho aprovado para o MVP**: Angular servido na mesma origem do Spring por Nginx, OIDC com Authorization Code gerenciado no backend (BFF), cookie de sessão HttpOnly/Secure, CSRF e autorização de recursos. Keycloak próprio com e-mail e senha foi aprovado como IdP do MVP. Evitar implementação própria de tokens e senhas. Não considerar este desenho uma análise de segurança completa.
+
+## Autenticação e sessão
+
+- Spring Security OAuth2 Client, login por redirecionamento. Validar issuer, assinatura, state, nonce e configuração de redirect URI; usar PKCE conforme configuração/provedor. Identificar usuário por issuer+subject; e-mail pode mudar.
+- Sessão opaca server-side; não disponibilizar tokens no JavaScript ou localStorage. Cookie Secure em produção, HttpOnly, SameSite adequado ao fluxo; rotacionar sessão e expirar inatividade. Ambiente local pode usar configuração segura de desenvolvimento separada sem relaxar produção.
+- CSRF em endpoints mutáveis e CONNECT STOMP. Origin exata no WebSocket; não permitir wildcard com credenciais. CORS não substitui autorização.
+- Logout POST protegido e revogação de inscrições WS; revalidar autorização quando o papel/estado da sessão mudar.
+- Segredos (DB, OIDC, chaves) fora do Git. Configurar via ambiente/secret manager; incluir somente `.env.example` sem segredos.
+
+## Autorização
+
+| Papel | Permissões |
+|---|---|
+| Visitante | Visualizar landing page e iniciar login |
+| Jogador autenticado | Perfil próprio, lobby público, criação de sala, entrada autorizada |
+| Membro de sala | Estado da própria sala, convite apenas se proprietário, marcar pronto |
+| Participante de partida | Leitura de partida, eventos/frames; lançar só no seu turno; desistir |
+| Espectador (futuro) | Leitura conforme política; não enviar comandos |
+| Administrador (futuro) | Operações explícitas de moderação com auditoria; nunca usar permissão ampla por padrão |
+
+Autorizar no serviço de aplicação e nos canais inbound WS, não apenas controller ou rotas Angular. IDs de recurso não são segredo nem autorização. Evitar inscrição cruzada em partidas privadas, manipulação de destino STOMP e envio direto ao broker.
+
+## Antifraude no jogo
+
+- O cliente envia apenas intenção de lançamento. Coordenadas, ângulo, força, giro, membro, fase, versão, prazo, quantidade de tentativas e colisões são validados no servidor. Nem placar, nem posição final, nem vencedor são aceitos do cliente.
+- Config física e regras são congeladas/versionadas por partida. Sliders de laboratório só no treino; mira online limitada à linha curta na interface, sem garantia contra cliente modificado; reavaliar antes de ranked.
+- commandId + hash + stateVersion, coordenador exclusivo por partida, invariantes e constraints impedem repetição/concorrência abusiva.
+- Rate limit por usuário/recurso e limites de tamanho/frequência por endpoint e WS; estabelecer por carga. Metas iniciais para perfil normal: 1 lançamento aceito por turno, controlar spam de inválidos, heartbeat moderado, bloquear excesso de conexões e mensagens. Não permitir clientes forçarem simulação arbitrária.
+- Eventos e checkpoints duráveis permitem revisar resultados, não alterar placar diretamente pelo painel administrativo. Registrar motivo de abandono, recuperação e ações de moderação conforme política.
+- Validar valores finitos, tamanho de strings, JSON inesperado e limites numéricos. Rejeitar parâmetros desconhecidos sensíveis e erros genéricos sem expor stack trace.
+
+## Operação
+
+- TLS, headers de segurança adequados (CSP compatível com Angular e Canvas, HSTS quando HTTPS consolidado, proteção contra framing), sem debug e Swagger administrativo público.
+- Logs estruturados com traceId/shotId/matchId e dados mínimos; mascarar convite, cookies, tokens, credenciais e corpo sensível. Validar dependências e imagens; aplicar patches testados.
+- Banco não exposto publicamente; usuário de runtime com menor privilégio, acesso de migrations separado quando viável. Backups com restauração verificada.
+- Limites de recursos, timeouts, alertas de falha, disponibilidade e procedimento para indisponibilidade/reconexão. Teste de carga e revisão de superfície de ataque antes da beta.
+- Dados pessoais: mínimo necessário, acesso autorizado, retenção definida e mecanismos de correção/remoção/anonimização. Rever LGPD e política de privacidade antes de abrir cadastro público.
+
+## Testes obrigatórios de segurança
+
+401 sem sessão, 403 CSRF e acesso indevido, 404 conforme política de privacidade, tentativa de entrar em sala privada sem convite, assinatura de outro match, spoofing de eventos, envio para broker, payload gigante e inválido, repetição de commandId, lançamento fora do turno, sessão expirada, corridas simultâneas e recuperação depois de falha. Documentar riscos remanescentes.

@@ -1,0 +1,91 @@
+# Arquitetura — DiscStrike Online
+
+**Status:** proposta v0.1 · 30/12/2026. Consulte [decisões](DECISOES.md).
+
+## Objetivos
+
+- Jogo online 1 × 1 inicialmente, justo, sincronizado e responsivo.
+- Autoridade no backend: regras, relógio, física, placar e resultado.
+- Reaproveitamento da experiência do simulador 0.3, sem confiar nele para resultados online.
+- Modularidade, testes isolados e implantação simples em Docker; evolução incremental.
+
+## Topologia inicial
+
+```mermaid
+flowchart LR
+    A[Cliente Angular jogador A] -->|HTTPS REST| N[Nginx / mesma origem]
+    B[Cliente Angular jogador B] -->|HTTPS REST| N
+    A <-->|WSS STOMP| N
+    B <-->|WSS STOMP| N
+    N <-->|Proxy reverso| S[Spring Boot server]
+    S --> E[Game Engine Java puro]
+    S --> DB[(PostgreSQL)]
+    S <-->|OIDC| IDP[Provedor de identidade]
+    S --> OBS[Actuator / métricas]
+```
+
+A arquitetura inicial é um monólito modular com um processo de aplicação e um banco. A aplicação Angular é servida na mesma origem do backend, usando proxy para `/api`, rotas OIDC e `/ws`. O serviço de identidade é externo ao motor. O broker STOMP simples é local ao processo, suficiente para um nó. Redis, broker externo e múltiplos nós são futuros.
+
+## Módulos
+
+| Módulo Maven | Responsabilidade | Dependências permitidas |
+|---|---|---|
+| `discstrike-engine` | Física, vetores, estado de discos, pontuação, regras, máquina de estados puras | Java padrão; JUnit no escopo de teste |
+| `discstrike-server` | Identidade, jogadores, salas, partidas, coordenação, persistência, REST, WS, observabilidade | Engine, Spring Boot, JPA e adaptadores |
+
+Dentro do server, organizar por domínio: `auth`, `player`, `lobby`, `match`, `realtime`, `ranking` (futuro), `matchmaking` (futuro), `tournament` (futuro). Cada domínio expõe contratos de aplicação, não acesso direto a seus repositórios. Composição explícita, sem exigir uma ferramenta de arquitetura sofisticada; ArchUnit verifica direção das dependências.
+
+## Fronteiras
+
+- O núcleo recebe um estado imutável ou cópia controlada, `ShotCommand` validado e `PhysicsConfig` versionado. Emite estados/resultado e eventos; sem I/O.
+- O servidor resolve o usuário autenticado, equipe, turno, prazo, versão e posição permitida. IDs, timestamps, políticas de reconexão e transações são responsabilidades de aplicação.
+- O frontend envia comandos, recebe snapshots oficiais, interpola posições (Canvas), exibe relógio estimado pelo servidor e mostra online só uma linha curta de mira, como assistência não vinculante.
+- Não há persistência a cada frame; somente checkpoints estáveis, comandos aceitos, eventos duráveis e resultados.
+
+## Fluxo do lançamento
+
+```mermaid
+sequenceDiagram
+    participant P as Angular jogador
+    participant R as REST
+    participant M as Coordenador da partida
+    participant E as Engine
+    participant DB as PostgreSQL
+    participant W as WebSocket
+    P->>R: POST shots + commandId + expectedStateVersion
+    R->>M: autenticar e validar
+    M->>DB: transação: registrar comando e estado SIMULATING
+    DB-->>M: commit
+    M-->>R: accepted + shotId + stateVersion
+    R-->>P: HTTP 202 Accepted
+    M->>W: SHOT_STARTED
+    loop ticks fixos / snapshots ~20 Hz
+        M->>E: step(dt)
+        E-->>M: estado físico
+        M-->>W: GAME_STATE_UPDATED
+    end
+    M->>DB: checkpoint, placar, próximo turno e eventos
+    DB-->>M: commit
+    M-->>W: SHOT_SETTLED e / ou ROUND_FINISHED
+    W-->>P: estado oficial e deadlineAt
+```
+
+A ordem dos callbacks REST e WS pode variar no cliente. O comando é durável antes de ser aceito; o motor é processado de forma assíncrona e o cliente não bloqueia aguardando a física.
+
+## Concorrência e consistência
+
+- Um coordenador lógico exclusivo por partida serializa comandos, timeouts e resultados; execução em pool limitado, não uma thread dedicada infinita por mesa. Um lock por partida em instância única e controle de versão no banco são suficientes para o MVP. Não manter transação JPA aberta durante a simulação.
+- Cada comando possui `commandId` único por jogador/partida. A duplicação retorna o resultado anterior (mesmo corpo), sem cobrar outro disco. Reutilização com payload diferente: erro 409.
+- `stateVersion` aumenta em transições oficiais duráveis; `eventSeq` é sequência crescente por partida dos eventos duráveis; `frameSeq` conta frames efêmeros por lançamento. Não confundir os três.
+- Comando aceito, checkpoint e eventos duráveis são persistidos em transações; publicar após commit. Reconciliador de eventos/checkpoints pode reenviar em caso de queda; entrega duplicada é tolerada, não prometer exatamente-uma-vez.
+- Timeouts são processados pelo mesmo coordenador. Prazos UTC persistidos, relógio monotônico para medir tempo em execução; ordem de aceitação definida no servidor, não no cliente.
+- Em restart após comando aceito mas antes de liquidação, recuperar último checkpoint, comando e configuração/versionamento da engine; reproduzir ou colocar partida em recuperação manual se versão não compatível. Sem duplicação de disco.
+- Limitador de sessões e fila de simulações com capacidade configurável; recusar novas mesas de forma controlada se saturado. Medir taxa de ticks, CPU, latência, backlog, sessões e reconexões.
+
+## Sincronização online
+
+A API REST é usada para comandos duráveis e recuperação; STOMP para notificações e frames. O cliente recebe snapshots absolutos (não somente deltas) com posições, velocidades, ângulo e estado; interpola com pequeno buffer. Frames podem ser descartados se antigos; eventos de transição exigem reconciliação por versão. A falha WS não desfaz lance aceito; reconectar, assinar e requisitar o estado oficial. Contratos em [WEBSOCKET.md](WEBSOCKET.md) e [API_REST.md](API_REST.md).
+
+## Escala futura
+
+Só após teste de carga e necessidade: broker STOMP externo, Redis para presença/cache, roteamento da partida para um nó proprietário ou serviço dedicado de engine. Múltiplas instâncias não podem executar a mesma partida simultaneamente: lease com fencing token ou outro mecanismo de propriedade verificável, recuperação e persistência de comandos. Não substituir esse desenho por simples sticky session ou Redis pub/sub sem estratégia de recuperação. Kubernetes e microsserviços não são requisitos do MVP.
