@@ -2,6 +2,8 @@
 
 Este guia cria a imagem do servidor DiscStrike e a executa na sua máquina. A imagem serve para teste local e não é publicada em nenhum lugar.
 
+Para subir o ambiente completo, com a interface, use o `docker compose` descrito no [README](../README.md#ambiente-local-com-docker).
+
 **O que dá para testar hoje:** o servidor ainda é mínimo e só responde à checagem de saúde. Ele não usa banco nem login, então não é preciso subir o PostgreSQL ou o Keycloak.
 
 ## Antes de começar

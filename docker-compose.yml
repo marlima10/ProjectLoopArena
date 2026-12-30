@@ -1,7 +1,43 @@
 # Local development only. Copy .env.example to .env and fill in the values before starting.
+# Whole environment: docker compose up --build. Only the dependencies: docker compose up postgres keycloak.
 name: discstrike
 
 services:
+  web:
+    image: discstrike-web:local
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://server:8080
+    ports:
+      # The realm only accepts logins that return to port 8088 (or the development ports).
+      - "127.0.0.1:${WEB_PORT:-8088}:8080"
+    networks: [app]
+    depends_on:
+      server:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Not published: it is only reachable through the web proxy.
+  server:
+    image: discstrike-server:local
+    build: ./backend
+    networks: [app, data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   postgres:
     image: postgres:18.7-trixie
     environment:
@@ -13,6 +49,7 @@ services:
     volumes:
       # PostgreSQL 18 images keep the data in a versioned folder below this path.
       - postgres-data:/var/lib/postgresql
+    networks: [data]
     healthcheck:
       # TCP on purpose: the temporary server used during initialization only listens on the socket.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "discstrike", "-d", "discstrike"]
@@ -37,6 +74,7 @@ services:
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ./infrastructure/docker/keycloak:/opt/keycloak/data/import:ro
+    networks: [data]
     healthcheck:
       # The image has no curl; bash talks to the management port directly.
       test:
@@ -51,6 +89,11 @@ services:
       timeout: 3s
       retries: 24
       start_period: 20s
+
+networks:
+  # The web proxy cannot reach the database or the identity provider directly.
+  app:
+  data:
 
 volumes:
   postgres-data:
