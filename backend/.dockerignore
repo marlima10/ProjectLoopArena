@@ -1,0 +1,10 @@
+# Only what the Maven build needs enters the image build.
+*
+!pom.xml
+!mvnw
+!.mvn/
+!discstrike-engine/
+!discstrike-server/
+**/target/
+**/src/test/
+**/.env*

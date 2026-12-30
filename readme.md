@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O frontend Angular, o banco de dados, a autenticação e a infraestrutura ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O PostgreSQL e o Keycloak locais já sobem pelo Docker, mas o servidor ainda não os usa. O frontend Angular, a autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -21,6 +21,7 @@ DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetiv
 | [Segurança](docs/SEGURANCA.md) | Identidade, autorização e integridade competitiva |
 | [Plano de testes](docs/PLANO_TESTES.md) | Estratégia, casos, metas e qualidade |
 | [DevOps](docs/DEVOPS.md) | Ambiente local, CI/CD, deploy e observabilidade |
+| [Imagem local](docs/IMAGEM_LOCAL.md) | Criar e testar a imagem do servidor no Docker Desktop |
 | [Roadmap](docs/ROADMAP.md) | Fases, dependências, critérios de entrega |
 | [Decisões técnicas](docs/DECISOES.md) | Decisões aprovadas e assuntos pendentes |
 | [Referências](docs/REFERENCIAS.md) | Documentos do projeto e documentação oficial |
@@ -38,14 +39,14 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
 | Servidor (`backend/discstrike-server`) | Base mínima criada, sem API de jogo |
-| Banco de dados e autenticação | Próxima etapa, não iniciados |
+| PostgreSQL e Keycloak para desenvolvimento | Configurados no `docker-compose.yml`, ainda não usados pelo servidor |
 | Frontend Angular e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Criar a configuração local com PostgreSQL e Keycloak (tarefa 1.4).
+Criar as tabelas do banco com Flyway e os testes em PostgreSQL real (tarefa 3.1).
 
 ## Build e testes do backend
 
@@ -68,6 +69,28 @@ Para executar o servidor depois do build, ainda na pasta `backend`:
 A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
 
 A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) executa o mesmo `verify` em um runner próprio com Windows e guarda os relatórios de testes e cobertura por 14 dias.
+
+Para executar o servidor em um contêiner, sem instalar Java, siga o guia [Imagem local](docs/IMAGEM_LOCAL.md).
+
+## PostgreSQL e Keycloak locais
+
+Pré-requisito: Docker Desktop aberto. Na raiz do repositório, crie o `.env` e preencha as quatro senhas:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+docker compose up -d --wait
+```
+
+| Serviço | Endereço | Acesso |
+|---|---|---|
+| PostgreSQL | `localhost:5432`, banco `discstrike` | usuário `discstrike`, senha `DB_PASSWORD` |
+| Console do Keycloak | <http://localhost:8081> | usuário `admin`, senha `KEYCLOAK_ADMIN_PASSWORD` |
+| Jogadores de teste | realm `discstrike` | `jogador1` e `jogador2`, senha `DEV_PLAYER_PASSWORD` |
+
+`docker compose down` para os serviços e mantém os dados. As senhas e o realm só são aplicados na primeira criação; para trocá-los, use `docker compose down -v`, que **apaga todos os dados locais**, e suba de novo.
+
+Esta configuração serve só para desenvolvimento: o Keycloak roda em modo dev, sem HTTPS.
 
 ## Contribuição
 

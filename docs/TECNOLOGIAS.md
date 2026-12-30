@@ -14,12 +14,12 @@
 | Spring Security / OAuth2 Client | BOM Boot | OIDC e sessão BFF |
 | Spring Data JPA / Hibernate | BOM Boot | Persistência, não no engine |
 | Bean Validation | BOM Boot | Validação de DTOs |
-| PostgreSQL | 18.x, patch fixado | Dados persistentes |
+| PostgreSQL | 18.7 (linha 18.x, patch fixado) | Dados persistentes |
 | Flyway | BOM Boot + suporte PostgreSQL, conforme matriz | Migrações |
 | Springdoc OpenAPI | 3.2.x compatível com 4.2.x; 3.2.1 ponto de partida | Swagger/OpenAPI |
 | Actuator / Micrometer | BOM Boot | Saúde e métricas |
 | Jackson | BOM Boot 4; não forçar versões antigas | JSON |
-| Keycloak | release estável compatível, fixar em bootstrap | IdP OIDC em desenvolvimento/self-host |
+| Keycloak | 26.8.4, fixado no Compose | IdP OIDC em desenvolvimento/self-host |
 
 O anúncio oficial confirma o Spring Boot 4.2.1 em 17/12/2026. A linha 4.2 requer Java 17 ou superior e é compatível com Java 25. Confirmar coordenadas e dependências de starters no Spring Initializr ou documentação 4.2 durante bootstrap; usar BOM sem sobrescrever versões desnecessariamente. Validar `mvnw dependency:tree` e testes antes de fechar versões.
 
