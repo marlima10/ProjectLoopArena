@@ -29,6 +29,21 @@ Este repositório contém o projeto original de jogo DiscStrike. O produto onlin
 - Quando existirem os projetos, execute a partir da raiz do backend: `./mvnw verify` (Windows: `mvnw.cmd verify`); no frontend: `npm ci`, `npm run test:ci` e `npm run build` conforme scripts definidos durante o bootstrap.
 - Inspecione os resultados e o diff; documente limitações e decisões não especificadas. Não execute commit/push ou publicação sem pedido do usuário.
 
+## Agentes especializados
+
+Os mesmos quatro papéis estão disponíveis no Codex em `.codex/agents/` e no Claude Code em `.claude/agents/`. Ao delegar, informe o ID da tarefa OpenSpec, o link da sub-issue e os arquivos ou contratos envolvidos. Quando a entrega envolver mais de uma área, defina quem coordena a integração e combine os contratos antes de editar em paralelo.
+
+- **`backend`** — Implementa o motor Java e o servidor Spring. Cuida de regras e física, serviços de aplicação, autenticação e contratos REST/WebSocket. Mantém o engine independente de infraestrutura, compara o comportamento com o simulador e coordena alterações de API com `frontend` e de persistência com `database`. Valida com `mvnw.cmd verify` no Windows ou `./mvnw verify` nos demais ambientes quando o Wrapper estiver disponível.
+- **`frontend`** — Implementa a interface Angular, o Canvas, os controles acessíveis e a integração REST/WebSocket. Usa o estado oficial do servidor para placar, turnos e relógio. Verifica os fluxos de jogo por teclado e toque e, quando aplicável, a sincronização e reconexão com dois contextos isolados no Playwright. Preserva o simulador HTML como referência.
+- **`database`** — Cuida da modelagem PostgreSQL, das migrations Flyway, das consultas e dos adaptadores JPA. Coordena limites de transação e concorrência com `backend`. Para mudanças de esquema, valida a criação do banco limpo e a atualização a partir da versão anterior com PostgreSQL real via Testcontainers. Preserva migrations aplicadas.
+- **`version-control`** — Cuida de branches, commits, diffs, pull requests e rastreabilidade entre GitHub e OpenSpec. Verifica a branch de destino, os arquivos preparados e o conteúdo que será publicado. Usa Conventional Commits em inglês. Só executa commit, push, abertura ou merge de PR com autorização do usuário.
+
+## Registro nas sub-issues do GitHub
+
+- Cada tarefa do OpenSpec tem uma sub-issue com o mesmo ID, vinculada à issue da fase. Use a sub-issue existente para registrar a execução.
+- Ao concluir uma etapa de trabalho, registre na sub-issue o que foi feito, as verificações e seus resultados, pendências ou bloqueios e links para commits ou PRs quando disponíveis. O agente responsável faz o registro se tiver acesso ao GitHub. Se estiver delegado e sem acesso, devolve o texto e o link à sessão principal para publicação.
+- Marque a tarefa como concluída no OpenSpec e encerre a sub-issue após verificar os critérios de aceite. A issue da fase acompanha o progresso das sub-issues.
+
 ## Definição de pronto
 
 - Critério de aceite satisfeito; testes pertinentes verdes.
