@@ -14,6 +14,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | WebSocket | Cliente STOMP de integração | Handshake, CSRF, autorização, ordem, reconexão |
 | Frontend | Vitest e utilitários Angular | Stores/signals, cliente REST/WS, interpolação, UI |
 | E2E | Playwright (dois contextos autenticados) | Lobby, duas sessões, jogadas, score, encerramento, reconexão |
+| Fumaça | `scripts/smoke-test.sh` com Docker Compose | Ambiente completo sobe; interface e rota do Angular abrem; servidor responde pelo proxy. Não abre navegador |
 | Carga | k6 HTTP + WS/STOMP (implementação de frames) | Simulações simultâneas, latência, conectividade e recursos |
 
 ## Matriz de casos essenciais
