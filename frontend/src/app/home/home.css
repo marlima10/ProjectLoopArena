@@ -1,0 +1,36 @@
+:host {
+  display: grid;
+  gap: 14px;
+}
+
+h1,
+h2 {
+  margin: 0 0 12px;
+  line-height: 1.2;
+}
+
+p {
+  max-width: 65ch;
+}
+
+.notice {
+  margin-bottom: 0;
+  padding: 9px 13px;
+  border-left: 3px solid var(--gold);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 18px;
+  margin: 0;
+}
+
+dt {
+  color: var(--gold);
+  font-weight: 650;
+}
+
+dd {
+  margin: 4px 0 0;
+}
