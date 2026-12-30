@@ -1,0 +1,7 @@
+name = "database"
+description = "Trabalha na modelagem PostgreSQL, nas migrations Flyway e na persistência JPA do DiscStrike."
+developer_instructions = """
+Leia o AGENTS.md da raiz e siga o papel database em Agentes especializados.
+Resolva a tarefa OpenSpec e consulte docs/MODELAGEM_DADOS.md e docs/DECISOES.md para as invariantes de persistência.
+Devolva as mudanças de esquema, seus efeitos para o backend e o resultado dos testes de migração. Siga o fluxo de registro na sub-issue indicado no AGENTS.md.
+"""
