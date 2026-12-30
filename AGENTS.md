@@ -44,6 +44,27 @@ Os mesmos quatro papéis estão disponíveis no Codex em `.codex/agents/` e no C
 - Ao concluir uma etapa de trabalho, registre na sub-issue o que foi feito, as verificações e seus resultados, pendências ou bloqueios e links para commits ou PRs quando disponíveis. O agente responsável faz o registro se tiver acesso ao GitHub. Se estiver delegado e sem acesso, devolve o texto e o link à sessão principal para publicação.
 - Marque a tarefa como concluída no OpenSpec e encerre a sub-issue após verificar os critérios de aceite. A issue da fase acompanha o progresso das sub-issues.
 
+## Skills do projeto
+
+As skills ativas no Claude Code ficam em `.claude/skills`; o catálogo completo instalado fica em `.agents/skills`. As regras deste arquivo e as decisões de `docs/DECISOES.md` prevalecem sobre qualquer skill.
+
+Fluxo por tarefa: `openspec-apply-change` → `tdd` com `clean-code` → `discstrike-review` → `git-commit` (somente quando o usuário pedir o commit).
+
+| Skill | Quando usar |
+|---|---|
+| `openspec-propose` / `openspec-update-change` | Criar uma mudança / ajustar o plano de uma mudança existente |
+| `openspec-apply-change` | Implementar as tarefas da mudança ativa |
+| `openspec-archive-change` | Encerrar uma mudança já implementada, verificada e aprovada |
+| `tdd` e `clean-code` | Escrever e refatorar código |
+| `codebase-design` | Definir interfaces e limites de módulos |
+| `diagnosing-bugs` | Investigar falhas e divergências em relação ao simulador |
+| `domain-modeling` | Definir termos do jogo e ADRs; registrar ADRs em `docs/DECISOES.md`, não em `docs/adr/` |
+| `supabase-postgres-best-practices` | Modelagem, migrations e consultas PostgreSQL; ignorar o que for específico do Supabase |
+| `discstrike-review` | Revisar padrões e aderência à especificação; adaptação de `code-review` ao OpenSpec |
+| `git-commit` | Commits no padrão Conventional Commits, em inglês |
+
+Não use `implement` (faz commit sem pedido) nem `to-spec`, `to-tickets` e `implement-spec` (criam um fluxo paralelo ao OpenSpec).
+
 ## Definição de pronto
 
 - Critério de aceite satisfeito; testes pertinentes verdes.
