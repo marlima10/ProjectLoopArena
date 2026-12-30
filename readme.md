@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O PostgreSQL e o Keycloak locais já sobem pelo Docker, mas o servidor ainda não os usa. O frontend Angular, a autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O PostgreSQL e o Keycloak locais já sobem pelo Docker, mas o servidor ainda não os usa. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -40,7 +40,8 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
 | Servidor (`backend/discstrike-server`) | Base mínima criada, sem API de jogo |
 | PostgreSQL e Keycloak para desenvolvimento | Configurados no `docker-compose.yml`, ainda não usados pelo servidor |
-| Frontend Angular e tempo real | Não iniciados |
+| Frontend Angular (`frontend`) | Base criada, só com a página inicial |
+| Autenticação, API de jogo e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
@@ -71,6 +72,21 @@ A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O serv
 A cada pull request, o [Backend CI](.github/workflows/backend-ci.yml) executa o mesmo `verify` em um runner próprio com Windows e guarda os relatórios de testes e cobertura por 14 dias.
 
 Para executar o servidor em um contêiner, sem instalar Java, siga o guia [Imagem local](docs/IMAGEM_LOCAL.md).
+
+## Build e testes do frontend
+
+Pré-requisito: **Node.js 24.15 ou mais novo da linha 24**, com npm 11. As versões das bibliotecas são fixadas no `package-lock.json`.
+
+```powershell
+cd frontend
+npm ci
+npm run test:ci
+npm run build
+```
+
+O relatório de cobertura fica em `frontend/coverage`; os testes falham abaixo de 70% das linhas. O resultado do build fica em `frontend/dist`.
+
+Para abrir a interface durante o desenvolvimento, use `npm start` e acesse <http://localhost:4200>. As chamadas a `/api`, `/ws`, `/oauth2` e `/login/oauth2` são encaminhadas ao servidor na porta 8080, que precisa estar em execução para respondê-las.
 
 ## PostgreSQL e Keycloak locais
 

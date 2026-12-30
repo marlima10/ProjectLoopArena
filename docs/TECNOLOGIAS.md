@@ -27,8 +27,8 @@ O anúncio oficial confirma o Spring Boot 4.2.1 em 17/12/2026. A linha 4.2 reque
 
 | Tecnologia | Estratégia |
 |---|---|
-| Angular 22.x | Versão ativa; fixar patch, CLI correspondente e versões de Node/TS da tabela oficial |
-| TypeScript e RxJS | Versões compatíveis com Angular 22; strict e lockfile |
+| Angular 22.x | Fixado em 22.3.4, com CLI 22.3.2, Node 24.15 ou mais novo da linha 24 e npm 11 |
+| TypeScript e RxJS | TypeScript 6.0.3 em modo strict e RxJS 7.8.2, fixados no lockfile |
 | Angular Signals | Estado da UI local; RxJS para transporte WS |
 | HTML5 Canvas 2D | Reaproveitar conceito de renderização do simulador; usar requestAnimationFrame |
 | Angular Material | Opcional para lobby, perfil e administração; visual original DiscStrike |

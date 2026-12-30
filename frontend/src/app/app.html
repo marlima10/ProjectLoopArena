@@ -1,0 +1,16 @@
+<a class="skip-link" href="#content" (click)="skipToContent($event, content)">
+  Pular para o conteúdo
+</a>
+
+<header>
+  <a class="brand" routerLink="/" aria-label="DiscStrike, página inicial">
+    <img src="discstrike-logo.png" alt="" width="162" height="74" />
+    <span class="brand-text">DISCSTRIKE</span>
+  </a>
+</header>
+
+<main #content id="content" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer>Precisão. Estratégia. Impacto.</footer>
