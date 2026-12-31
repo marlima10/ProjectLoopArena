@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.discstrike.engine.match.MatchEngine;
+import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.model.Side;
 import br.com.discstrike.engine.model.Team;
@@ -11,6 +12,7 @@ import br.com.discstrike.engine.physics.PhysicsConfig;
 import br.com.discstrike.engine.rules.MatchRules;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,60 @@ class MatchTest {
         MatchState initial = engine.start(Team.RED);
 
         assertThatThrownBy(() -> start(players, initial)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void anAdvanceIsOneVersionAheadAndContinuesTheEventNumbers() {
+        Match match = start(PLAYERS, engine.start(Team.RED)).match();
+        MatchState next = engine.timeout(match.state());
+        Instant later = NOW.plusSeconds(45);
+        Instant deadline = later.plusSeconds(45);
+        List<MatchEvent> events = List.of(new MatchEvent.TurnStarted(Team.BLUE, TWO, deadline, 8));
+
+        MatchTransition advanced = match.advance(next, Optional.of(deadline), events, later);
+
+        assertThat(advanced).isEqualTo(new MatchTransition(
+                new Match(match.id(), match.roomId(), "digital-0.3", PHYSICS, PLAYERS, Team.RED, next, 1, 4,
+                        Optional.of(deadline), NOW),
+                events, later));
+        assertThat(advanced.firstEventSeq()).isEqualTo(4);
+    }
+
+    @Test
+    void thereIsADeadlineOnlyWhileSomeoneHasToAct() {
+        Match match = start(PLAYERS, engine.start(Team.RED)).match();
+        MatchState aiming = match.state();
+        MatchState finished = new MatchState(MatchPhase.FINISHED, aiming.round(), aiming.roundWins(),
+                aiming.readyTeams(), Optional.of(Team.RED), Optional.empty());
+
+        assertThatThrownBy(() -> match.advance(aiming, Optional.empty(), List.of(), NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> match.advance(finished, Optional.of(NOW), List.of(), NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(match.advance(finished, Optional.empty(), List.of(), NOW).match().deadline()).isEmpty();
+    }
+
+    @Test
+    void theDeadlineItselfIsAlreadyTooLate() {
+        Match match = start(PLAYERS, engine.start(Team.RED)).match();
+        MatchDeadline deadline = match.deadline().orElseThrow();
+
+        assertThat(match.isExpired(deadline, NOW.plusSeconds(45).minusNanos(1_000))).isFalse();
+        assertThat(match.isExpired(deadline, NOW.plusSeconds(45))).isTrue();
+    }
+
+    @Test
+    void onlyTheCurrentDeadlineExpires() {
+        Match match = start(PLAYERS, engine.start(Team.RED)).match();
+        Instant at = NOW.plusSeconds(45);
+        Instant muchLater = NOW.plusSeconds(600);
+
+        assertThat(Stream.of(
+                new MatchDeadline(new UUID(0, 99), MatchPhase.AIMING, 0, at),
+                new MatchDeadline(match.id(), MatchPhase.ROUND_INTERVAL, 0, at),
+                new MatchDeadline(match.id(), MatchPhase.AIMING, 1, at),
+                new MatchDeadline(match.id(), MatchPhase.AIMING, 0, at.minusSeconds(1))))
+                .noneMatch(deadline -> match.isExpired(deadline, muchLater));
     }
 
     private static MatchTransition start(List<MatchPlayer> players, MatchState initial) {

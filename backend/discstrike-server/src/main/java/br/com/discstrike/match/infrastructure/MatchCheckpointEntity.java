@@ -40,4 +40,8 @@ class MatchCheckpointEntity {
         state = stateJson;
         this.createdAt = createdAt;
     }
+
+    String state() {
+        return state;
+    }
 }

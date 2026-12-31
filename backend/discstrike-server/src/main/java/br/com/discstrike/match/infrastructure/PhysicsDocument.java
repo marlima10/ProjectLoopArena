@@ -7,6 +7,12 @@ record PhysicsDocument(int schemaVersion, String lengthUnit, String angleUnit, S
 
     private static final int CURRENT_SCHEMA = 1;
 
+    PhysicsDocument {
+        if (schemaVersion != CURRENT_SCHEMA) {
+            throw new IllegalArgumentException("Unsupported schema version: " + schemaVersion);
+        }
+    }
+
     static PhysicsDocument of(PhysicsConfig config) {
         return new PhysicsDocument(CURRENT_SCHEMA, "cm", "rad", "s", config);
     }

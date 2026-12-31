@@ -1,8 +1,11 @@
 package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.match.MatchPhase;
+import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.engine.physics.PhysicsConfig;
 import br.com.discstrike.match.domain.Match;
+import br.com.discstrike.match.domain.MatchPlayer;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,6 +13,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -67,5 +72,18 @@ class MatchEntity {
         eventSeq = match.lastEventSeq();
         deadlineAt = match.deadlineAt().orElse(null);
         startedAt = match.startedAt();
+    }
+
+    Match toDomain(PhysicsConfig physics, List<MatchPlayer> players, MatchState state) {
+        return new Match(id, roomId, rulesetVersion, physics, players, starterTeam, state, stateVersion, eventSeq,
+                Optional.ofNullable(deadlineAt), startedAt);
+    }
+
+    long stateVersion() {
+        return stateVersion;
+    }
+
+    String physicsConfig() {
+        return physicsConfig;
     }
 }

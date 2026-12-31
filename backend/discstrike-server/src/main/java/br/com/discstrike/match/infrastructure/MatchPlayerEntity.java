@@ -40,4 +40,8 @@ class MatchPlayerEntity {
         team = player.team();
         joinedAt = match.startedAt();
     }
+
+    MatchPlayer toDomain() {
+        return new MatchPlayer(playerId, team);
+    }
 }
