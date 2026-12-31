@@ -29,26 +29,34 @@ Este repositório contém o projeto original de jogo Loop Arena. O produto onlin
 - Quando existirem os projetos, execute a partir da raiz do backend: `./mvnw verify` (Windows: `mvnw.cmd verify`); no frontend: `npm ci`, `npm run test:ci` e `npm run build` conforme scripts definidos durante o bootstrap.
 - Inspecione os resultados e o diff; documente limitações e decisões não especificadas. Não execute commit/push ou publicação sem pedido do usuário.
 
+## Orquestração entre Claude Code e Codex
+
+- **Codex coordena.** Confere o planejamento do OpenSpec, a sub-issue e os trabalhos em andamento. Define o escopo, despacha a implementação para o Claude Code pelo Orca e revisa o resultado em modo de leitura. Centraliza as operações de GitHub e os commits, pushes e merges autorizados pelo usuário.
+- **Claude Code implementa.** Atua como `backend`, `frontend` ou `database` segundo a tarefa recebida. Edita os arquivos atribuídos, executa os testes e devolve ao Codex a branch, os arquivos alterados, os comandos e resultados de verificação e as pendências. Os ajustes apontados na revisão voltam ao mesmo executor.
+- **Uma tarefa, um executor com edição.** Antes do despacho, o coordenador confere a atividade na sub-issue e os worktrees ativos. Registra o ID do OpenSpec, o agente responsável, a branch ou worktree, os arquivos autorizados e o critério de aceite. No Orca, cada implementação paralela usa um worktree e uma branch próprios. Se duas tarefas dependem do mesmo contrato, migration ou arquivo, combine a interface e a ordem de edição antes de iniciar a tarefa dependente.
+- **Troca de responsável explícita.** Quando houver um executor ativo, encaminhe o pedido a ele. Ao trocar de agente, registre o que já foi feito, os próximos passos e quem assumiu a edição. No Orca, mande ajustes ao worker já associado à tarefa e use o retorno dele como evidência para a revisão.
+
 ## Agentes especializados
 
-Os mesmos quatro papéis estão disponíveis no Codex em `.codex/agents/` e no Claude Code em `.claude/agents/`. Ao delegar, informe o ID da tarefa OpenSpec, o link da sub-issue e os arquivos ou contratos envolvidos. Quando a entrega envolver mais de uma área, defina quem coordena a integração e combine os contratos antes de editar em paralelo.
+As definições ficam em `.claude/agents/` para Claude Code e `.codex/agents/` para Codex. Na divisão padrão, Claude Code usa as especialidades de implementação e Codex usa `reviewer` e `version-control`.
 
 - **`backend`** — Implementa o motor Java e o servidor Spring. Cuida de regras e física, serviços de aplicação, autenticação e contratos REST/WebSocket. Mantém o engine independente de infraestrutura, compara o comportamento com o simulador e coordena alterações de API com `frontend` e de persistência com `database`. Valida com `mvnw.cmd verify` no Windows ou `./mvnw verify` nos demais ambientes quando o Wrapper estiver disponível.
 - **`frontend`** — Implementa a interface Angular, o Canvas, os controles acessíveis e a integração REST/WebSocket. Usa o estado oficial do servidor para placar, turnos e relógio. Verifica os fluxos de jogo por teclado e toque e, quando aplicável, a sincronização e reconexão com dois contextos isolados no Playwright. Preserva o simulador HTML como referência.
 - **`database`** — Cuida da modelagem PostgreSQL, das migrations Flyway, das consultas e dos adaptadores JPA. Coordena limites de transação e concorrência com `backend`. Para mudanças de esquema, valida a criação do banco limpo e a atualização a partir da versão anterior com PostgreSQL real via Testcontainers. Preserva migrations aplicadas.
+- **`reviewer`** — No Codex, revisa o diff em relação ao OpenSpec e aos critérios de aceite. Relata regressões, riscos de contrato e lacunas de teste com referência a arquivos e linhas. Encaminha os ajustes ao executor.
 - **`version-control`** — Cuida de branches, commits, diffs, pull requests e rastreabilidade entre GitHub e OpenSpec. Verifica a branch de destino, os arquivos preparados e o conteúdo que será publicado. Usa Conventional Commits em inglês. Só executa commit, push, abertura ou merge de PR com autorização do usuário.
 
 ## Registro nas sub-issues do GitHub
 
 - Cada tarefa do OpenSpec tem uma sub-issue com o mesmo ID, vinculada à issue da fase. Use a sub-issue existente para registrar a execução.
-- Ao concluir uma etapa de trabalho, registre na sub-issue o que foi feito, as verificações e seus resultados, pendências ou bloqueios e links para commits ou PRs quando disponíveis. O agente responsável faz o registro se tiver acesso ao GitHub. Se estiver delegado e sem acesso, devolve o texto e o link à sessão principal para publicação.
+- Ao concluir uma etapa de trabalho, o executor envia o relato à sessão coordenadora do Codex. O coordenador registra na sub-issue o que foi feito, os resultados das verificações, pendências ou bloqueios e links para commits ou PRs quando disponíveis. Se o GitHub estiver indisponível, preserve o relato e a identificação da tarefa para registrar quando o acesso voltar.
 - Marque a tarefa como concluída no OpenSpec e encerre a sub-issue após verificar os critérios de aceite. A issue da fase acompanha o progresso das sub-issues.
 
 ## Skills do projeto
 
 As skills ativas no Claude Code ficam em `.claude/skills`; o catálogo completo instalado fica em `.agents/skills`. As regras deste arquivo e as decisões de `docs/DECISOES.md` prevalecem sobre qualquer skill.
 
-Fluxo por tarefa: `openspec-apply-change` → `tdd` com `clean-code` → `discstrike-review` → `git-commit` (somente quando o usuário pedir o commit).
+Claude Code implementa a tarefa com `openspec-apply-change`, `tdd` e `clean-code`. Codex revisa com `reviewer`, usando `discstrike-review` como roteiro quando disponível, e usa `git-commit` quando o usuário autoriza o commit.
 
 | Skill | Quando usar |
 |---|---|
