@@ -6,7 +6,7 @@
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, mas o servidor só usa o banco para criar as tabelas. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, e o login já funciona no servidor. O frontend Angular tem só a página inicial. As telas de login e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -40,16 +40,16 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
-| Servidor (`backend/discstrike-server`) | Base mínima e tabelas do banco (Flyway), sem API de jogo |
-| Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak; o Keycloak ainda não é usado pelo servidor |
+| Servidor (`backend/discstrike-server`) | Tabelas do banco, login, sessão e perfil do jogador; sem salas nem API de jogo |
+| Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
 | Frontend Angular (`frontend`) | Base criada, só com a página inicial |
-| Autenticação, API de jogo e tempo real | Não iniciados |
+| Salas, API de jogo e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Integrar o login com o Keycloak, a sessão e o perfil do jogador (tarefa 3.2).
+Implementar o lobby e as salas públicas e privadas (tarefa 3.3).
 
 ## Build e testes do backend
 
@@ -63,14 +63,15 @@ $env:JAVA_HOME = "C:\caminho\do\jdk-25"
 
 Nos demais ambientes, use `./mvnw verify`. O relatório de cobertura de cada módulo fica em `target/site/jacoco/index.html`.
 
-Para executar o servidor depois do build, ainda na pasta `backend`, com o PostgreSQL do Compose em execução e a senha `DB_PASSWORD` do `.env`:
+Para executar o servidor depois do build, ainda na pasta `backend`, com o PostgreSQL e o Keycloak do Compose em execução e os valores do `.env`:
 
 ```powershell
 $env:DB_PASSWORD = "senha-do-env"
+$env:OIDC_CLIENT_SECRET = "segredo-do-env"
 & "$env:JAVA_HOME\bin\java.exe" -jar discstrike-server\target\discstrike-server-0.1.0-SNAPSHOT.jar
 ```
 
-A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar. As tabelas são criadas ou atualizadas quando ele inicia; `DB_URL` e `DB_USER` apontam para outro banco.
+A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar. As tabelas são criadas ou atualizadas quando ele inicia; `DB_URL` e `DB_USER` apontam para outro banco. Para entrar pela interface de desenvolvimento, na porta 4200, defina também `APP_BASE_URL` como `http://localhost:4200`.
 
 O `verify` também falha se o compilador emitir avisos ou se o código violar as regras de arquitetura (ArchUnit).
 
@@ -116,11 +117,13 @@ docker compose up --build -d --wait
 
 Abra <http://localhost:8088>. O servidor não abre porta própria: ele responde pelo mesmo endereço, por exemplo em <http://localhost:8088/actuator/health>.
 
+Para testar o login, abra <http://localhost:8088/oauth2/authorization/keycloak>, entre como `jogador1` com a senha `DEV_PLAYER_PASSWORD` e depois veja o seu jogador em <http://localhost:8088/api/v1/auth/me>. A interface ainda não tem botão de entrar.
+
 Para subir só o PostgreSQL e o Keycloak e executar o servidor e a interface fora do Docker, use `docker compose up -d --wait postgres keycloak`.
 
 | Serviço | Endereço | Acesso |
 |---|---|---|
-| Interface e API | <http://localhost:8088> | sem login por enquanto |
+| Interface e API | <http://localhost:8088> | login em <http://localhost:8088/oauth2/authorization/keycloak> |
 | PostgreSQL | `localhost:5432`, banco `discstrike` | usuário `discstrike`, senha `DB_PASSWORD` |
 | Console do Keycloak | <http://localhost:8081> | usuário `admin`, senha `KEYCLOAK_ADMIN_PASSWORD` |
 | Jogadores de teste | realm `discstrike` | `jogador1` e `jogador2`, senha `DEV_PLAYER_PASSWORD` |
@@ -133,7 +136,7 @@ Esta configuração serve só para desenvolvimento: o Keycloak roda em modo dev,
 
 ## Teste de fumaça
 
-Com o Docker Desktop aberto, este comando cria as imagens, sobe um ambiente descartável, confere se a interface abre e se o servidor responde pelo proxy, e remove tudo no final. No PowerShell, na raiz do repositório:
+Com o Docker Desktop aberto, este comando cria as imagens, sobe um ambiente descartável, confere se a interface abre, se o servidor responde pelo proxy e se o login e o logout funcionam, e remove tudo no final. No PowerShell, na raiz do repositório:
 
 ```powershell
 & "C:\Program Files\Git\bin\bash.exe" scripts/smoke-test.sh

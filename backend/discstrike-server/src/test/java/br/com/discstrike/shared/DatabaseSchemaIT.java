@@ -10,16 +10,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Each test starts from a match in its first turn and is rolled back at the end. */
-@SpringBootTest(webEnvironment = WebEnvironment.NONE)
-@Import(PostgresTestConfiguration.class)
+@ServerIntegrationTest
 @Transactional
 class DatabaseSchemaIT {
 

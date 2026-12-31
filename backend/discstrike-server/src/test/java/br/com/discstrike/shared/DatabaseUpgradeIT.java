@@ -7,14 +7,10 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Not transactional, because migrations commit; it works in a schema of its own. */
-@SpringBootTest(webEnvironment = WebEnvironment.NONE)
-@Import(PostgresTestConfiguration.class)
+@ServerIntegrationTest
 class DatabaseUpgradeIT {
 
     @Autowired

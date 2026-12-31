@@ -65,7 +65,8 @@ start() {
     remove_containers
     start_database
     if ! docker run --detach --name "$CONTAINER" --network "$NETWORK" --publish "127.0.0.1:$PORT:8080" \
-        --env DB_URL="jdbc:postgresql://$DATABASE:5432/discstrike" --env DB_PASSWORD "$IMAGE" >/dev/null; then
+        --env DB_URL="jdbc:postgresql://$DATABASE:5432/discstrike" --env DB_PASSWORD \
+        --env OIDC_CLIENT_SECRET=sem-login "$IMAGE" >/dev/null; then
         remove_containers
         fail "o contêiner não iniciou. Se a porta $PORT estiver ocupada, use outra: PORT=8090 scripts/server-image.sh up"
     fi
