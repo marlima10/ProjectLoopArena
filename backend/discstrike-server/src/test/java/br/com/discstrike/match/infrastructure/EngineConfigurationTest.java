@@ -12,7 +12,9 @@ import br.com.discstrike.engine.physics.PhysicsConfig;
 import br.com.discstrike.engine.physics.ShotSimulation;
 import br.com.discstrike.engine.rules.LaunchCommand;
 import br.com.discstrike.engine.rules.MatchRules;
+import br.com.discstrike.match.application.StarterDraw;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -26,11 +28,19 @@ class EngineConfigurationTest {
     private PhysicsConfig physics;
     @Autowired
     private MatchRules rules;
+    @Autowired
+    private StarterDraw starterDraw;
 
     @Test
     void usesTheApprovedVersions() {
         assertThat(physics.version()).isEqualTo("java-1");
         assertThat(rules.version()).isEqualTo("digital-0.3");
+    }
+
+    /** With a fair draw, 200 equal results in a row are practically impossible. */
+    @Test
+    void theDrawMayChooseEitherTeam() {
+        assertThat(Stream.generate(starterDraw::draw).limit(200)).contains(Team.RED, Team.BLUE);
     }
 
     @Test

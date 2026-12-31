@@ -1,6 +1,6 @@
 # Contrato proposto — API REST v1
 
-Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms` (exceto `/rooms/{roomId}/start`); as demais são propostas.
+Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms`, incluindo o início da partida; as demais são propostas.
 
 ## Autenticação e CSRF
 
@@ -33,7 +33,7 @@ Endpoints mutáveis exigem CSRF. Cookies HttpOnly/Secure em produção, polític
 | POST | /rooms/{roomId}/invite | 200 sala privada com novo inviteCode; só proprietário; o convite anterior deixa de valer |
 | PUT | /rooms/{roomId}/ready | 200 estado; corpo {ready:boolean} |
 | DELETE | /rooms/{roomId}/members/me | 204; em andamento usar desistência |
-| POST | /rooms/{roomId}/start | 201 MatchState + Location; só proprietário, ambos prontos |
+| POST | /rooms/{roomId}/start | 201 com o snapshot da partida + Location; sem corpo; só proprietário, ambos prontos |
  
 Exemplo de criação:
 ```json
@@ -48,6 +48,8 @@ Resposta (RoomDetail):
 ```
 
 Regras das salas (ADR 020): cada jogador fica em uma sala por vez; `ALREADY_IN_ROOM` traz `roomId` com a sala atual. Se o proprietário sai, o outro jogador assume, volta a "não pronto" e o convite é cancelado. Sem jogadores, a sala fecha. O convite vale 24 horas. Sala privada inexistente, sem convite ou com convite errado ou vencido recebe sempre o mesmo 404.
+
+Início da partida: a primeira vaga joga de vermelho e a segunda de azul (ADR 021); o servidor sorteia quem começa. O prazo de 45 s corre desde a criação. Falta de jogador ou de prontidão responde 409 `PLAYERS_NOT_READY`; repetir o pedido, 409 `ROOM_IN_MATCH`, sem criar outra partida.
 
 Retornar código de convite somente ao proprietário no fluxo de criação/regeneração autorizado; nunca em listagem pública, log ou broadcast. Modelo inicial é 1 × 1; duplas serão novo modo em fase posterior.
 
@@ -112,11 +114,13 @@ HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o 
   "roundWins":{"RED":0,"BLUE":0},
   "serverTime":"2026-12-30T14:00:00Z",
   "deadlineAt":"2026-12-30T14:00:45Z",
-  "discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":1840,"yMm":635,"vxMmPerSec":0,"vyMmPerSec":0,"angleDeg":0,"spinDegPerSec":0}]
+  "discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":1840,"yMm":635,"vxMmPerSec":0,"vyMmPerSec":0,"angleDeg":0,"spinDegPerSec":0}],
+  "players":[{"playerId":"0b8e8f0a-3f0e-4c65-8a59-2f2c0f8f7a10","displayName":"Marcelo","team":"RED"},
+             {"playerId":"7c1d9b52-1f0d-4f0e-9a57-5d0a3a6b8e21","displayName":"Bia","team":"BLUE"}]
 }
 ```
 
-Em SIMULATING, `shotId` e `frameSeq` identificam o snapshot efêmero mais recente, quando disponível; caso a instância esteja recuperando, declarar recuperação e disponibilizar o último checkpoint explicitamente, sem apresentar posições antigas como atuais. `deadlineAt` nulo em simulação/estado terminal; em ROUND_INTERVAL indica o fim do intervalo de 60 s, e o snapshot inclui `roundReady` por equipe. `serverTime` para estimar diferença entre relógios. Inclua dados de jogadores/assentos e capacidades permitidas no modelo final.
+Em SIMULATING, `shotId` e `frameSeq` identificam o snapshot efêmero mais recente, quando disponível; caso a instância esteja recuperando, declarar recuperação e disponibilizar o último checkpoint explicitamente, sem apresentar posições antigas como atuais. `deadlineAt` nulo em simulação/estado terminal; em ROUND_INTERVAL indica o fim do intervalo de 60 s, e o snapshot inclui `roundReady` por equipe. `serverTime` para estimar diferença entre relógios.
 
 ## Endpoints futuros (não MVP)
 
@@ -144,7 +148,7 @@ Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace
 | 401 | UNAUTHENTICATED |
 | 403 | FORBIDDEN, CSRF_INVALID, NOT_A_ROOM_MEMBER, NOT_ROOM_OWNER |
 | 404 | NOT_FOUND, PLAYER_NOT_FOUND, ROOM_NOT_FOUND, MATCH_NOT_FOUND (inclui recursos privados não autorizados conforme política) |
-| 409 | WRONG_TURN, MATCH_NOT_AIMING, MATCH_NOT_IN_INTERVAL, DEADLINE_EXPIRED, STALE_MATCH_STATE, COMMAND_ID_CONFLICT, ROOM_FULL, ROOM_IN_MATCH, ROOM_NOT_PRIVATE, ALREADY_IN_ROOM, DISC_OVERLAP |
+| 409 | WRONG_TURN, MATCH_NOT_AIMING, MATCH_NOT_IN_INTERVAL, DEADLINE_EXPIRED, STALE_MATCH_STATE, COMMAND_ID_CONFLICT, ROOM_FULL, ROOM_IN_MATCH, ROOM_NOT_PRIVATE, PLAYERS_NOT_READY, ALREADY_IN_ROOM, DISC_OVERLAP |
 | 405, 415 | METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE |
 | 410 | EVENT_HISTORY_EXPIRED (recuperar snapshot) |
 | 422 | Regra de domínio sem conflito de estado, se adotado; manter consistente |

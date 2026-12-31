@@ -44,7 +44,7 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | Tipo | Persistência | Payload essencial |
 |---|---|---|
 | PLAYER_JOINED / PLAYER_LEFT / READY_CHANGED | estado da sala | roomId, member, ready/status, roomVersion |
-| MATCH_STARTED | durável | matchId, regras, jogadores, estado inicial |
+| MATCH_STARTED | durável | snapshot inicial no formato do REST, com jogadores e sem `displayName` |
 | TURN_STARTED | durável | team, playerId, deadlineAt, shotLimitPerTeam |
 | SHOT_STARTED | durável | shotId, team, attempt, commandId quando autorizado |
 | GAME_STATE_UPDATED | efêmero | shotId, frameSeq, tick, discos |
@@ -54,10 +54,12 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | TIE_BREAK_STARTED | durável | extraPair, limite por equipe, starterTeam |
 | ROUND_FINISHED | durável | winnerTeam, score, roundWins, intervalEndsAt |
 | ROUND_READY_CHANGED | durável | roundNumber, roundReady por equipe |
-| ROUND_STARTED | durável | número, redSide, starterTeam |
+| ROUND_STARTED | durável | number, redSide, starterTeam |
 | MATCH_FINISHED | durável | winnerTeam nullable, endReason, roundWins |
 | PLAYER_DISCONNECTED / PLAYER_RECONNECTED | evento/status de presença | playerId público, graceDeadlineAt, conforme política |
 | MATCH_RECOVERING | status | motivo genérico e possibilidade de retry |
+
+O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`eventSeq` 1), ROUND_STARTED (2) e TURN_STARTED (3). O snapshot de MATCH_STARTED já reflete os três. O nome do jogador não entra em evento gravado, porque pode mudar.
 
 A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST. Eventos de presença podem ser tratados como efêmeros se a política final não exigir persistência; não misturá-los com eventSeq durável sem registrar no banco.
 

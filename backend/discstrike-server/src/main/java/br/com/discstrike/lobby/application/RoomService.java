@@ -8,11 +8,10 @@ import br.com.discstrike.lobby.domain.RoomRefusedException;
 import br.com.discstrike.lobby.domain.RoomVisibility;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -43,7 +42,7 @@ public class RoomService {
 
     public InvitedRoom create(UUID playerId, RoomName name, RoomVisibility visibility) {
         requireNoRoom(playerId);
-        Room room = Room.open(UUID.randomUUID(), name, visibility, playerId, now());
+        Room room = Room.open(UUID.randomUUID(), name, visibility, playerId, clock.instant());
         if (visibility == RoomVisibility.PUBLIC) {
             return new InvitedRoom(rooms.save(room), Optional.empty());
         }
@@ -52,7 +51,7 @@ public class RoomService {
 
     public Room join(UUID roomId, UUID playerId, Optional<InviteCode> inviteCode) {
         Room room = lock(roomId);
-        Room joined = room.join(playerId, inviteCode.map(InviteCode::hash), now());
+        Room joined = room.join(playerId, inviteCode.map(InviteCode::hash), clock.instant());
         if (joined.equals(room)) {
             return room;
         }
@@ -68,13 +67,19 @@ public class RoomService {
         return rooms.save(lock(roomId).withReady(playerId, ready));
     }
 
+    /** Closes the room to changes; the caller creates the match in the same transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Room startMatch(UUID roomId, UUID playerId) {
+        return rooms.save(lock(roomId).startMatch(playerId));
+    }
+
     public InvitedRoom renewInvite(UUID roomId, UUID playerId) {
         return saveWithNewInvite(lock(roomId), playerId);
     }
 
     private InvitedRoom saveWithNewInvite(Room room, UUID playerId) {
         InviteCode code = InviteCode.random();
-        Invite invite = new Invite(code.hash(), now().plus(INVITE_VALIDITY));
+        Invite invite = new Invite(code.hash(), clock.instant().plus(INVITE_VALIDITY));
         return new InvitedRoom(rooms.save(room.withInvite(playerId, invite)), Optional.of(code));
     }
 
@@ -86,11 +91,6 @@ public class RoomService {
         rooms.findRoomIdOf(playerId).ifPresent(current -> {
             throw new PlayerInAnotherRoomException(current);
         });
-    }
-
-    /** PostgreSQL keeps microseconds. */
-    private Instant now() {
-        return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
     private static RoomRefusedException notFound() {

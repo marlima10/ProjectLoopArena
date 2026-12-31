@@ -34,4 +34,4 @@ Não há banco online legado a migrar. Criar baseline Flyway, dados dev sintéti
 
 ## Open Questions
 
-ADRs 002–019 aprovadas em 30/12/2026. Restam o ajuste da linha de mira por teste de jogabilidade, o serviço de e-mail e os contratos finais de prontidão no intervalo e de lançamento anulado; ver docs/DECISOES.md. Não habilitar partidas ranqueadas enquanto pendências não forem ratificadas.
+ADRs 002–019 aprovadas em 30/12/2026; 020 e 021, em 31/12/2026. Restam o ajuste da linha de mira por teste de jogabilidade, o serviço de e-mail e os contratos finais de prontidão no intervalo e de lançamento anulado; ver docs/DECISOES.md. Não habilitar partidas ranqueadas enquanto pendências não forem ratificadas.

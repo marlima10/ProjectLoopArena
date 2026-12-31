@@ -1,6 +1,6 @@
 # Modelagem de dados
 
-**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa as tabelas de jogadores e salas; as de partida ainda não. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas, menos `shot`. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
 
 ## Entidades e relacionamentos
 
@@ -33,6 +33,16 @@ erDiagram
 | `match_event` | id UUID, match_id, event_seq bigint, state_version, event_type, schema_version, payload jsonb, occurred_at | unique(match_id,event_seq); log ordenado durável, publicar após commit |
  
 Os tipos de `status`, `end_reason` e `event_type` devem ser validados em domínio e constraints. Coordenadas e comandos da API podem usar numeric de precisão definida; o checkpoint de física usa formato JSON versionado com valores finitos e unidade explícita. Evitar duplicar dados sem necessidade: placar da rodada, vitórias e limite de discos são parte do checkpoint/estado; projeções em tabela podem ser atualizadas atomicamente.
+
+### Formato do JSON gravado
+
+`match.physics_config` e `match_checkpoint.state` usam as unidades do motor e declaram isso no próprio documento, para uma partida em andamento sobreviver à atualização do servidor:
+
+```json
+{"schemaVersion":1,"lengthUnit":"cm","angleUnit":"rad","timeUnit":"s","state":{"phase":"AIMING","round":{"number":1,"starter":"RED"}}}
+```
+
+Na física, o campo `config` toma o lugar de `state`. O exemplo está resumido; o teste `MatchStartIT` fixa o formato completo. Mudar um campo exige nova `schemaVersion` e leitura da anterior. As mensagens em `match_event.payload` usam o formato público, em mm e graus.
 
 ### Valores definidos na migration
 
