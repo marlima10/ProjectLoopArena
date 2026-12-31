@@ -137,6 +137,7 @@ class JpaMatchRepository implements MatchRepository {
             case MatchEvent.MatchStarted _ -> "MATCH_STARTED";
             case MatchEvent.RoundStarted _ -> "ROUND_STARTED";
             case MatchEvent.TurnStarted _ -> "TURN_STARTED";
+            case MatchEvent.ShotStarted _ -> "SHOT_STARTED";
         };
     }
 
@@ -146,6 +147,7 @@ class JpaMatchRepository implements MatchRepository {
                     MatchSnapshot.of(initial, Map.of(), initial.startedAt());
             case MatchEvent.RoundStarted round -> round;
             case MatchEvent.TurnStarted turn -> turn;
+            case MatchEvent.ShotStarted shot -> shot;
         };
     }
 }

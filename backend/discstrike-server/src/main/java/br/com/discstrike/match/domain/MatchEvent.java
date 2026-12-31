@@ -13,4 +13,6 @@ public sealed interface MatchEvent {
     record RoundStarted(int number, Side redSide, Team starterTeam) implements MatchEvent {}
 
     record TurnStarted(Team team, UUID playerId, Instant deadlineAt, int shotLimitPerTeam) implements MatchEvent {}
+
+    record ShotStarted(UUID shotId, Team team, int attempt) implements MatchEvent {}
 }

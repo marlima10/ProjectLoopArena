@@ -1,0 +1,92 @@
+package br.com.discstrike.match.infrastructure;
+
+import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.match.application.ShotRepository.AcceptedCommand;
+import br.com.discstrike.match.domain.LaunchRequest;
+import br.com.discstrike.match.domain.Shot;
+import br.com.discstrike.match.domain.ShotStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.UUID;
+
+/** Launch of a player, in the public units. Result and settlement time stay empty until the shot is settled. */
+@Entity
+@Table(name = "shot")
+class ShotEntity {
+
+    @Id
+    private UUID id;
+    @Column(name = "match_id", nullable = false)
+    private UUID matchId;
+    @Column(name = "round_id", nullable = false)
+    private UUID roundId;
+    @Column(name = "match_player_id", nullable = false)
+    private UUID matchPlayerId;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Team team;
+    @Column(name = "team_attempt", nullable = false)
+    private short teamAttempt;
+    @Column(nullable = false)
+    private String kind;
+    @Column(name = "command_id")
+    private UUID commandId;
+    @Column(name = "body_hash")
+    private byte[] bodyHash;
+    @Column(name = "request_state_version")
+    private Long requestStateVersion;
+    @Column(name = "accepted_state_version", nullable = false)
+    private long acceptedStateVersion;
+    @Column(name = "x_mm", precision = 7, scale = 3)
+    private BigDecimal xMm;
+    @Column(name = "y_mm", precision = 7, scale = 3)
+    private BigDecimal yMm;
+    @Column(name = "angle_deg", precision = 6, scale = 3)
+    private BigDecimal angleDeg;
+    @Column(name = "power_pct", precision = 6, scale = 3)
+    private BigDecimal powerPct;
+    @Column(name = "spin_deg_s", precision = 7, scale = 3)
+    private BigDecimal spinDegPerSec;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ShotStatus status;
+    @Column(name = "accepted_at", nullable = false)
+    private Instant acceptedAt;
+
+    protected ShotEntity() {
+        // Required by JPA.
+    }
+
+    ShotEntity(Shot shot, UUID roundId, UUID matchPlayerId, String bodyHash) {
+        LaunchRequest request = shot.request();
+        id = shot.id();
+        matchId = shot.matchId();
+        this.roundId = roundId;
+        this.matchPlayerId = matchPlayerId;
+        team = shot.team();
+        teamAttempt = (short) shot.attempt();
+        kind = "LAUNCH";
+        commandId = request.commandId();
+        this.bodyHash = HexFormat.of().parseHex(bodyHash);
+        requestStateVersion = request.expectedStateVersion();
+        acceptedStateVersion = shot.acceptedStateVersion();
+        xMm = request.xMm();
+        yMm = request.yMm();
+        angleDeg = request.angleDeg();
+        powerPct = request.powerPct();
+        spinDegPerSec = request.spinDegPerSec();
+        status = ShotStatus.ACCEPTED;
+        acceptedAt = shot.acceptedAt();
+    }
+
+    AcceptedCommand toCommand() {
+        return new AcceptedCommand(id, status, HexFormat.of().formatHex(bodyHash));
+    }
+}
