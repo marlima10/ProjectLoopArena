@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O PostgreSQL e o Keycloak locais já sobem pelo Docker, mas o servidor ainda não os usa. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, mas o servidor ainda não usa esses dois serviços. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -39,7 +39,7 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
 | Servidor (`backend/discstrike-server`) | Base mínima criada, sem API de jogo |
-| PostgreSQL e Keycloak para desenvolvimento | Configurados no `docker-compose.yml`, ainda não usados pelo servidor |
+| Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak; os dois últimos ainda não são usados pelo servidor |
 | Frontend Angular (`frontend`) | Base criada, só com a página inicial |
 | Autenticação, API de jogo e tempo real | Não iniciados |
 
@@ -101,23 +101,30 @@ docker build --tag discstrike-web:local .
 
 A imagem usa o nginx, sem privilégios, na porta 8080. Ela serve a interface e encaminha `/api`, `/ws`, `/oauth2`, `/login/oauth2` e `/actuator/health` ao endereço definido em `BACKEND_URL` (padrão: `http://server:8080`).
 
-## PostgreSQL e Keycloak locais
+## Ambiente local com Docker
 
 Pré-requisito: Docker Desktop aberto. Na raiz do repositório, crie o `.env` e preencha as quatro senhas:
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env
-docker compose up -d --wait
+docker compose up --build -d --wait
 ```
+
+Abra <http://localhost:8088>. O servidor não abre porta própria: ele responde pelo mesmo endereço, por exemplo em <http://localhost:8088/actuator/health>.
+
+Para subir só o PostgreSQL e o Keycloak e executar o servidor e a interface fora do Docker, use `docker compose up -d --wait postgres keycloak`.
 
 | Serviço | Endereço | Acesso |
 |---|---|---|
+| Interface e API | <http://localhost:8088> | sem login por enquanto |
 | PostgreSQL | `localhost:5432`, banco `discstrike` | usuário `discstrike`, senha `DB_PASSWORD` |
 | Console do Keycloak | <http://localhost:8081> | usuário `admin`, senha `KEYCLOAK_ADMIN_PASSWORD` |
 | Jogadores de teste | realm `discstrike` | `jogador1` e `jogador2`, senha `DEV_PLAYER_PASSWORD` |
 
 `docker compose down` para os serviços e mantém os dados. As senhas e o realm só são aplicados na primeira criação; para trocá-los, use `docker compose down -v`, que **apaga todos os dados locais**, e suba de novo.
+
+As portas podem ser trocadas no `.env`, mas o realm só aceita o retorno do login nas portas 8080, 4200 e 8088.
 
 Esta configuração serve só para desenvolvimento: o Keycloak roda em modo dev, sem HTTPS.
 
