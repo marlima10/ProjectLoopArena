@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 197 testes, 150 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 282 testes, 225 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -68,7 +68,9 @@ As classes `*IT` rodam no `verify`, pelo Failsafe, e exigem Docker. Elas criam o
 
 ### Acesso
 
-AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, sem CSRF ou com token inválido, resposta de login forjada, jogador desativado e tentativa de alterar outro jogador. Nas salas, os testes conferem que uma sala privada é indistinguível de uma inexistente, que quem está fora não age nela e que corridas pela última vaga, por várias salas e pela prontidão terminam corretas. A parte de WebSocket depende das próximas tarefas.
+AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, sem CSRF ou com token inválido, resposta de login forjada, jogador desativado e tentativa de alterar outro jogador. Nas salas, os testes conferem que uma sala privada é indistinguível de uma inexistente, que quem está fora não age nela e que corridas pela última vaga, por várias salas e pela prontidão terminam corretas. O mesmo vale para entrar duas vezes, criar duas salas, entrar enquanto o proprietário sai ou renova o convite e sair enquanto a partida começa.
+
+`ApiContractIT` percorre todas as rotas, inclusive as que forem criadas depois. Confere que cada uma exige sessão, que toda alteração exige CSRF e que o jogador vem da sessão; as três rotas que respondem o mesmo a todos ficam em uma lista explícita. Também compara o código com `docs/openapi.json`. A parte de WebSocket depende das próximas tarefas.
 
 ### Início da partida
 

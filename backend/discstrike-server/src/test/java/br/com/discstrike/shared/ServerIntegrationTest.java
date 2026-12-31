@@ -14,7 +14,12 @@ import org.springframework.context.annotation.Import;
 @Documented
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(useMainMethod = UseMainMethod.ALWAYS, properties = "discstrike.oidc.client-secret=test-only")
+@SpringBootTest(useMainMethod = UseMainMethod.ALWAYS, properties = {
+    "discstrike.oidc.client-secret=test-only",
+    "springdoc.writer-with-order-by-keys=true",
+    "springdoc.override-with-generic-response=false",
+    "springdoc.default-produces-media-type=application/json",
+})
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import({PostgresTestConfiguration.class, OpenApiTestConfiguration.class})
 public @interface ServerIntegrationTest {}

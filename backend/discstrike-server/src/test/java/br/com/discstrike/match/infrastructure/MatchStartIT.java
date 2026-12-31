@@ -32,6 +32,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +54,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 @ServerIntegrationTest
 class MatchStartIT {
+
+    private static final String DONE = "DONE";
 
     @Autowired
     private MockMvc mockMvc;
@@ -248,18 +251,38 @@ class MatchStartIT {
     @RepeatedTest(10)
     void simultaneousRequestsStartOneMatch() throws Exception {
         bothReady();
-        int requests = 6;
-        CountDownLatch ready = new CountDownLatch(requests);
+
+        List<String> results = inParallel(Collections.nCopies(6, () -> matches.start(room, owner)));
+
+        assertThat(results).containsOnlyOnce(DONE).filteredOn(result -> !DONE.equals(result))
+                .containsOnly(RoomRefusal.IN_MATCH.name());
+        assertThat(matchesInRoom()).isEqualTo(1);
+    }
+
+    @RepeatedTest(10)
+    void leavingWhileTheMatchStartsNeverLeavesAnEmptySeat() throws Exception {
+        bothReady();
+
+        List<String> results = inParallel(List.of(() -> matches.start(room, owner), () -> rooms.leave(room, guest)));
+
+        assertThat(results).isIn(
+                List.of(DONE, RoomRefusal.IN_MATCH.name()), List.of(RoomRefusal.PLAYERS_NOT_READY.name(), DONE));
+        assertThat(matchesInRoom()).isEqualTo(DONE.equals(results.get(0)) ? 1 : 0);
+    }
+
+    /** Runs all actions at the same instant; each result is DONE or the refusal. */
+    private static List<String> inParallel(List<Runnable> actions) throws Exception {
+        CountDownLatch ready = new CountDownLatch(actions.size());
         List<String> results = new ArrayList<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(requests)) {
+        try (ExecutorService executor = Executors.newFixedThreadPool(actions.size())) {
             List<Future<String>> pending = new ArrayList<>();
-            for (int i = 0; i < requests; i++) {
+            for (Runnable action : actions) {
                 pending.add(executor.submit(() -> {
                     ready.countDown();
                     ready.await();
                     try {
-                        matches.start(room, owner);
-                        return "STARTED";
+                        action.run();
+                        return DONE;
                     } catch (RoomRefusedException exception) {
                         return exception.refusal().name();
                     }
@@ -269,10 +292,7 @@ class MatchStartIT {
                 results.add(result.get());
             }
         }
-
-        assertThat(results).containsOnlyOnce("STARTED").filteredOn(result -> !"STARTED".equals(result))
-                .containsOnly(RoomRefusal.IN_MATCH.name());
-        assertThat(matchesInRoom()).isEqualTo(1);
+        return results;
     }
 
     @Test

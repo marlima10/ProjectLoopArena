@@ -83,6 +83,7 @@ class RoomController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<RoomDetail> create(@CurrentPlayerId UUID playerId, @Valid @RequestBody CreateRoomRequest request) {
         InvitedRoom created = rooms.create(playerId, new RoomName(request.name()), request.visibility());
         return ResponseEntity.created(URI.create("/api/v1/rooms/" + created.room().id()))

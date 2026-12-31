@@ -13,6 +13,7 @@ import br.com.discstrike.player.application.PlayerService;
 import br.com.discstrike.player.domain.ExternalIdentity;
 import br.com.discstrike.shared.ServerIntegrationTest;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @ServerIntegrationTest
 class RoomConcurrencyIT {
 
-    private static final String JOINED = "JOINED";
+    private static final String DONE = "DONE";
 
     @Autowired
     private RoomService rooms;
@@ -46,7 +47,7 @@ class RoomConcurrencyIT {
 
         List<String> results = inParallel(rivals.stream().map(rival -> join(room, rival)).toList());
 
-        assertThat(results).containsOnlyOnce(JOINED).filteredOn(result -> !JOINED.equals(result))
+        assertThat(results).containsOnlyOnce(DONE).filteredOn(result -> !DONE.equals(result))
                 .containsOnly(RoomRefusal.FULL.name());
         assertThat(rooms.get(room, owner).members()).hasSize(Room.CAPACITY);
     }
@@ -58,7 +59,7 @@ class RoomConcurrencyIT {
 
         List<String> results = inParallel(open.stream().map(room -> join(room, player)).toList());
 
-        assertThat(results).containsOnlyOnce(JOINED).filteredOn(result -> !JOINED.equals(result))
+        assertThat(results).containsOnlyOnce(DONE).filteredOn(result -> !DONE.equals(result))
                 .containsOnly(RoomRefusal.PLAYER_IN_ANOTHER_ROOM.name());
         assertThat(jdbc.queryForObject("select count(*) from room_member where player_id = ?", Integer.class, player))
                 .isEqualTo(1);
@@ -85,8 +86,70 @@ class RoomConcurrencyIT {
 
         inParallel(List.of(() -> rooms.leave(room, owner), () -> rooms.leave(room, guest)));
 
-        assertThat(jdbc.queryForObject("select status from room where id = ?", String.class, room))
-                .isEqualTo(RoomStatus.CLOSED.name());
+        assertThat(statusOf(room)).isEqualTo(RoomStatus.CLOSED.name());
+    }
+
+    @RepeatedTest(10)
+    void joiningTwiceTakesOneSeat() throws Exception {
+        UUID player = newPlayer();
+        UUID room = openRoom(newPlayer());
+
+        List<String> results = inParallel(Collections.nCopies(4, join(room, player)));
+
+        assertThat(results).containsOnly(DONE);
+        assertThat(rooms.get(room, player).members()).hasSize(Room.CAPACITY);
+    }
+
+    @RepeatedTest(10)
+    void aPlayerCreatesOnlyOneRoom() throws Exception {
+        UUID player = newPlayer();
+
+        List<String> results = inParallel(Collections.nCopies(4, () -> openRoom(player)));
+
+        assertThat(results).containsOnlyOnce(DONE).filteredOn(result -> !DONE.equals(result))
+                .containsOnly(RoomRefusal.PLAYER_IN_ANOTHER_ROOM.name());
+        assertThat(jdbc.queryForObject("select count(*) from room where owner_player_id = ?", Integer.class, player))
+                .isEqualTo(1);
+    }
+
+    /** The guest either finds the owner and takes over later, or arrives after the room closed. */
+    @RepeatedTest(10)
+    void joiningWhileTheOwnerLeavesNeverRevivesTheRoom() throws Exception {
+        UUID owner = newPlayer();
+        UUID guest = newPlayer();
+        UUID room = openRoom(owner);
+
+        List<String> results = inParallel(List.of(join(room, guest), () -> rooms.leave(room, owner)));
+
+        assertThat(results.get(1)).isEqualTo(DONE);
+        if (DONE.equals(results.get(0))) {
+            Room taken = rooms.get(room, guest);
+            assertThat(taken.ownerId()).isEqualTo(guest);
+            assertThat(taken.members()).extracting(RoomMember::playerId).containsExactly(guest);
+        } else {
+            assertThat(results.get(0)).isEqualTo(RoomRefusal.NOT_FOUND.name());
+            assertThat(statusOf(room)).isEqualTo(RoomStatus.CLOSED.name());
+        }
+    }
+
+    /** Joining with the old code works only before the renewal, which then keeps the seat. */
+    @RepeatedTest(10)
+    void aCancelledInviteDoesNotLetAnyoneIn() throws Exception {
+        UUID owner = newPlayer();
+        UUID guest = newPlayer();
+        InvitedRoom invited = rooms.create(owner, new RoomName("Sala"), RoomVisibility.PRIVATE);
+        UUID room = invited.room().id();
+
+        List<String> results = inParallel(List.of(
+                () -> rooms.join(room, guest, invited.inviteCode()), () -> rooms.renewInvite(room, owner)));
+
+        assertThat(results.get(1)).isEqualTo(DONE);
+        assertThat(results.get(0)).isIn(DONE, RoomRefusal.NOT_FOUND.name());
+        assertThat(rooms.get(room, owner).hasMember(guest)).isEqualTo(DONE.equals(results.get(0)));
+    }
+
+    private String statusOf(UUID room) {
+        return jdbc.queryForObject("select status from room where id = ?", String.class, room);
     }
 
     private Runnable join(UUID room, UUID player) {
@@ -101,7 +164,7 @@ class RoomConcurrencyIT {
         return players.signIn(new ExternalIdentity("issuer", UUID.randomUUID().toString()), "Ana").id();
     }
 
-    /** Runs all actions at the same instant; each result is JOINED or the refusal. */
+    /** Runs all actions at the same instant; each result is DONE or the refusal. */
     private static List<String> inParallel(List<Runnable> actions) throws Exception {
         CountDownLatch ready = new CountDownLatch(actions.size());
         try (ExecutorService executor = Executors.newFixedThreadPool(actions.size())) {
@@ -112,7 +175,7 @@ class RoomConcurrencyIT {
                     ready.await();
                     try {
                         action.run();
-                        return JOINED;
+                        return DONE;
                     } catch (RoomRefusedException exception) {
                         return exception.refusal().name();
                     }

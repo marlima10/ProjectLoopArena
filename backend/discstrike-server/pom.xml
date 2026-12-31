@@ -76,6 +76,12 @@
             <artifactId>archunit-junit6</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <!-- Generates docs/openapi.json in the tests; the deployed server does not publish it. -->
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
