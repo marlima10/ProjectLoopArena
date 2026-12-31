@@ -46,7 +46,7 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | PLAYER_JOINED / PLAYER_LEFT / READY_CHANGED | estado da sala | roomId, member, ready/status, roomVersion |
 | MATCH_STARTED | durável | snapshot inicial no formato do REST, com jogadores e sem `displayName` |
 | TURN_STARTED | durável | team, playerId, deadlineAt, shotLimitPerTeam |
-| SHOT_STARTED | durável | shotId, team, attempt, commandId quando autorizado |
+| SHOT_STARTED | durável | shotId, team, attempt; o commandId não entra no evento gravado, pois os dois jogadores o recebem |
 | GAME_STATE_UPDATED | efêmero | shotId, frameSeq, tick, discos |
 | SHOT_SETTLED | durável | shotId, discos finais, score, removidos, métricas |
 | SHOT_VOIDED | durável | shotId, team, attempt, motivo, discos restaurados |

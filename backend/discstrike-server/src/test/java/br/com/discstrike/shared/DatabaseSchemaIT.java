@@ -71,7 +71,7 @@ class DatabaseSchemaIT {
     void acceptsAWholeShotLifecycle() {
         assertThatCode(() -> execute(launch(40, 21, "RED", 1, 100, 1) + """
                 update match set status = 'SIMULATING', deadline_at = null, state_version = 1;
-                update shot set status = 'SETTLED', settled_at = now(), result = '{"score": 5}';
+                update shot set status = 'SETTLED', settled_at = now(), result = '{"score": 5}' where id = uuid(40);
                 update match set status = 'AIMING', current_team = 'BLUE', deadline_at = now(), state_version = 2;
                 insert into match_checkpoint (id, match_id, state_version, last_event_seq, last_settled_shot_id, state)
                     values (uuid(50), uuid(20), 2, 1, uuid(40), '{}');
@@ -85,7 +85,7 @@ class DatabaseSchemaIT {
 
     @Test
     void aVoidedShotGivesTheAttemptBack() {
-        execute(launch(40, 21, "RED", 1, 100, 1) + "update shot set status = 'VOIDED', settled_at = now();");
+        execute(launch(40, 21, "RED", 1, 100, 1) + "update shot set status = 'VOIDED', settled_at = now() where id = uuid(40);");
 
         assertThatCode(() -> execute(launch(41, 21, "RED", 1, 101, 3))).doesNotThrowAnyException();
     }
@@ -100,7 +100,7 @@ class DatabaseSchemaIT {
     })
     void refusesAConflictingShot(int id, int player, String team, int attempt, int command, int version, String name) {
         execute(launch(40, 21, "RED", 1, 100, 1)
-                + "update shot set status = 'SETTLED', settled_at = now(), result = '{}';");
+                + "update shot set status = 'SETTLED', settled_at = now(), result = '{}' where id = uuid(40);");
 
         assertRefused(launch(id, player, team, attempt, command, version), name);
     }
@@ -126,7 +126,7 @@ class DatabaseSchemaIT {
     void refusesAnInconsistentShot(String change, String constraint) {
         execute(launch(40, 21, "RED", 1, 100, 1));
 
-        assertRefused("update shot set " + change, constraint);
+        assertRefused("update shot set " + change + " where id = uuid(40)", constraint);
     }
 
     @ParameterizedTest

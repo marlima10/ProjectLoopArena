@@ -96,6 +96,67 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/matches/{matchId}/shots" : {
+      "post" : {
+        "operationId" : "shot.launch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShotRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShotAccepted"
+                }
+              }
+            },
+            "description" : "Comando aceito anteriormente. Retorna o mesmo lançamento e o estado atual."
+          },
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShotAccepted"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "shot" ]
+      }
+    },
     "/api/v1/players/me" : {
       "get" : {
         "operationId" : "player.me",
@@ -779,6 +840,18 @@
           }
         }
       },
+      "Position" : {
+        "type" : "object",
+        "properties" : {
+          "xMm" : {
+            "type" : "number"
+          },
+          "yMm" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "xMm", "yMm" ]
+      },
       "Problem" : {
         "type" : "object",
         "properties" : {
@@ -900,6 +973,57 @@
             "type" : "string"
           }
         }
+      },
+      "ShotAccepted" : {
+        "type" : "object",
+        "properties" : {
+          "commandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shotId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACCEPTED", "SETTLED", "VOIDED", "FAILED_RECOVERY" ]
+          }
+        }
+      },
+      "ShotRequest" : {
+        "type" : "object",
+        "properties" : {
+          "angleDeg" : {
+            "type" : "number"
+          },
+          "commandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expectedStateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "position" : {
+            "$ref" : "#/components/schemas/Position"
+          },
+          "powerPct" : {
+            "type" : "number"
+          },
+          "spinDegPerSec" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "angleDeg", "commandId", "expectedStateVersion", "position", "powerPct", "spinDegPerSec" ]
       },
       "Tally" : {
         "type" : "object",

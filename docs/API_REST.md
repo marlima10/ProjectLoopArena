@@ -1,6 +1,6 @@
 # Contrato proposto — API REST v1
 
-Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms`, incluindo o início da partida; as demais são propostas. Parâmetros e formatos exatos das rotas existentes estão em [openapi.json](openapi.json).
+Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms`, incluindo o início da partida, e o aceite de lançamentos em `/matches/{matchId}/shots`. As demais rotas são propostas. Parâmetros e formatos exatos das rotas existentes estão em [openapi.json](openapi.json).
 
 ## Autenticação e CSRF
 
@@ -66,7 +66,7 @@ Retornar código de convite somente ao proprietário no fluxo de criação/regen
 
 ### Lançamento
 
-`POST /api/v1/matches/{matchId}/shots`
+`POST /api/v1/matches/{matchId}/shots` (implementado)
 
 ```json
 {
@@ -92,6 +92,17 @@ O usuário/equipe são inferidos da sessão. A direção de ataque é determinad
 ```
 
 HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta. `VOIDED` indica lançamento anulado por falha física (ADR 019): a nova tentativa exige outro commandId e a versão atual.
+
+Detalhes do aceite:
+
+- O corpo é comparado pelo valor dos números: `125` e `125.000` são o mesmo comando. `expectedStateVersion` faz parte da comparação, então repita também a versão original.
+- Em retry, `status` é o estado atual do lançamento e `stateVersion` é a versão atual da partida, que pode já ter avançado.
+- O prazo é exclusivo: em `deadlineAt` exato, o lançamento já é recusado com `DEADLINE_EXPIRED`. Um retry de comando aceito continua valendo depois do prazo.
+- Fora de uma rodada em andamento, a resposta é `MATCH_NOT_AIMING`. Durante a simulação, o adversário recebe `WRONG_TURN` e quem lançou recebe `MATCH_NOT_AIMING`.
+- Mais de 3 casas decimais ou ângulo, força ou giro fora do limite: 400 `INVALID_PARAMETER`. Disco fora da faixa: 400 `INVALID_POSITION`. Disco sobre outro: 409 `DISC_OVERLAP`. Campo ausente, desconhecido ou de tipo errado, inclusive número entre aspas e `expectedStateVersion` com fração: 400 `MALFORMED_REQUEST`.
+- Quem não participa da partida recebe o mesmo 404 `MATCH_NOT_FOUND` de uma partida inexistente.
+- `currentStateVersion` acompanha as recusas de regra da partida dadas a um participante autorizado: turno, fase, versão, prazo, limites e `COMMAND_ID_CONFLICT`. Corpo malformado e falta de sessão, CSRF ou participação não o trazem. Um `STALE_MATCH_STATE` por gravação concorrente de outro processo pode omiti-lo; nesse caso, busque o snapshot.
+- Nenhuma recusa consome tentativa.
 
 ### Snapshot GET (exemplo resumido)
 

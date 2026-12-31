@@ -1,6 +1,6 @@
 # Modelagem de dados
 
-**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas, menos `shot`. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas; `shot` recebe só o aceite do lançamento, e a liquidação entra na tarefa 4.3. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
 
 ## Entidades e relacionamentos
 
@@ -44,6 +44,10 @@ Os tipos de `status`, `end_reason` e `event_type` devem ser validados em domíni
 
 Na física, o campo `config` toma o lugar de `state`. O exemplo está resumido; o teste `MatchStartIT` fixa o formato completo. Mudar um campo exige nova `schemaVersion` e leitura da anterior. As mensagens em `match_event.payload` usam o formato público, em mm e graus.
 
+### Aceite do lançamento
+
+`shot.body_hash` é o SHA-256, em UTF-8, de `expectedStateVersion|xMm|yMm|angleDeg|powerPct|spinDegPerSec`, com os números sem zeros à direita. Mudar esse formato faria um retry legítimo de partida em andamento parecer outro comando. `request_state_version` é a versão que o jogador via; `accepted_state_version`, a versão criada pelo aceite. O disco lançado tem ID próprio, diferente do `shot.id`, e fica no checkpoint.
+
 ### Valores definidos na migration
 
 | Campo | Valores |
@@ -69,8 +73,8 @@ O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogador
 
 ## Transação e recuperação
 
-1. Resolver usuário, membership, turno, deadline, limites e versão sob coordenação serial da partida.
-2. Consultar duplicata por command_id e hash canônico dos campos do comando; se idêntica, recuperar a aceitação existente; se diferente, 409.
+1. Sob coordenação serial da partida, resolver usuário e membership e consultar duplicata por command_id e hash canônico dos campos do comando; se idêntica, recuperar a aceitação existente; se diferente, 409.
+2. Para comando novo, validar rodada, turno, fase, versão, deadline e limites, nesta ordem.
 3. Em transação curta, bloquear/verificar versão do agregado, persistir `shot` ACCEPTED, incrementar contador de tentativa e estado SIMULATING, gravar evento durável. Commit antes de responder 202.
 4. Executar tick fora da transação com configuração congelada. Nenhuma linha por frame.
 5. Após estabilização, em nova transação, atualizar shot SETTLED, resultado, checkpoint, rodada, partida e eventos. Publicar após commit.

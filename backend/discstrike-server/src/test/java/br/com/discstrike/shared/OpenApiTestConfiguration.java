@@ -60,6 +60,12 @@ class OpenApiTestConfiguration {
             api.getPaths().values().forEach(path -> path.readOperationsMap().forEach((method, operation) -> {
                 SecurityRequirement credentials = new SecurityRequirement().addList(SESSION);
                 operation.addSecurityItem(method == PathItem.HttpMethod.GET ? credentials : credentials.addList(CSRF));
+                if ("shot.launch".equals(operation.getOperationId())) {
+                    ApiResponse accepted = operation.getResponses().get("202");
+                    operation.getResponses().addApiResponse("200", new ApiResponse()
+                            .description("Comando aceito anteriormente. Retorna o mesmo lançamento e o estado atual.")
+                            .content(accepted.getContent()));
+                }
                 operation.getResponses().addApiResponse("default", problem());
             }));
         };
