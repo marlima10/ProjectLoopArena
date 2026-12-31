@@ -1,6 +1,6 @@
 # Contrato proposto — API REST v1
 
-Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação e `/players`, exceto `/players/me/matches`; as demais são propostas.
+Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms` (exceto `/rooms/{roomId}/start`); as demais são propostas.
 
 ## Autenticação e CSRF
 
@@ -26,10 +26,11 @@ Endpoints mutáveis exigem CSRF. Cookies HttpOnly/Secure em produção, polític
 
 | Método | Endpoint | Retorno |
 |---|---|---|
-| GET | /rooms?page=0&size=20 | 200 lista de salas públicas disponíveis |
-| POST | /rooms | 201 RoomDetail + Location; criador ocupa primeira vaga |
+| GET | /rooms?page=0&size=20 | 200 {items, page, size, totalItems}: salas públicas abertas com vaga, mais novas primeiro; size de 1 a 50 |
+| POST | /rooms | 201 RoomDetail + Location; criador ocupa primeira vaga; a privada traz inviteCode e inviteExpiresAt |
 | GET | /rooms/{roomId} | 200 estado autorizado; 404 se privado e sem acesso |
-| POST | /rooms/{roomId}/join | 200 sala; convite no corpo para privada; lotada 409 |
+| POST | /rooms/{roomId}/join | 200 sala; corpo {inviteCode} para privada; lotada 409; repetir não muda nada |
+| POST | /rooms/{roomId}/invite | 200 sala privada com novo inviteCode; só proprietário; o convite anterior deixa de valer |
 | PUT | /rooms/{roomId}/ready | 200 estado; corpo {ready:boolean} |
 | DELETE | /rooms/{roomId}/members/me | 204; em andamento usar desistência |
 | POST | /rooms/{roomId}/start | 201 MatchState + Location; só proprietário, ambos prontos |
@@ -38,6 +39,16 @@ Exemplo de criação:
 ```json
 {"name":"Sala do Marcelo","visibility":"PRIVATE","mode":"SINGLE"}
 ```
+Resposta (RoomDetail):
+```json
+{"id":"5d0f2c7e-6a43-4a55-9a53-0d1f6d1c2b11","name":"Sala do Marcelo","visibility":"PRIVATE","mode":"SINGLE","status":"OPEN",
+ "ownerPlayerId":"0b8e8f0a-3f0e-4c65-8a59-2f2c0f8f7a10","version":0,
+ "members":[{"playerId":"0b8e8f0a-3f0e-4c65-8a59-2f2c0f8f7a10","displayName":"Marcelo","seat":1,"ready":false}],
+ "inviteCode":"q3vZ0m1T8yKfJ2nB5sXwLg","inviteExpiresAt":"2026-12-31T14:00:00Z"}
+```
+
+Regras das salas (ADR 020): cada jogador fica em uma sala por vez; `ALREADY_IN_ROOM` traz `roomId` com a sala atual. Se o proprietário sai, o outro jogador assume, volta a "não pronto" e o convite é cancelado. Sem jogadores, a sala fecha. O convite vale 24 horas. Sala privada inexistente, sem convite ou com convite errado ou vencido recebe sempre o mesmo 404.
+
 Retornar código de convite somente ao proprietário no fluxo de criação/regeneração autorizado; nunca em listagem pública, log ou broadcast. Modelo inicial é 1 × 1; duplas serão novo modo em fase posterior.
 
 ## Partidas
@@ -131,9 +142,9 @@ Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace
 |---|---|
 | 400 | MALFORMED_REQUEST, INVALID_POSITION, INVALID_PARAMETER |
 | 401 | UNAUTHENTICATED |
-| 403 | FORBIDDEN, CSRF_INVALID |
+| 403 | FORBIDDEN, CSRF_INVALID, NOT_A_ROOM_MEMBER, NOT_ROOM_OWNER |
 | 404 | NOT_FOUND, PLAYER_NOT_FOUND, ROOM_NOT_FOUND, MATCH_NOT_FOUND (inclui recursos privados não autorizados conforme política) |
-| 409 | WRONG_TURN, MATCH_NOT_AIMING, MATCH_NOT_IN_INTERVAL, DEADLINE_EXPIRED, STALE_MATCH_STATE, COMMAND_ID_CONFLICT, ROOM_FULL, DISC_OVERLAP |
+| 409 | WRONG_TURN, MATCH_NOT_AIMING, MATCH_NOT_IN_INTERVAL, DEADLINE_EXPIRED, STALE_MATCH_STATE, COMMAND_ID_CONFLICT, ROOM_FULL, ROOM_IN_MATCH, ROOM_NOT_PRIVATE, ALREADY_IN_ROOM, DISC_OVERLAP |
 | 405, 415 | METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE |
 | 410 | EVENT_HISTORY_EXPIRED (recuperar snapshot) |
 | 422 | Regra de domínio sem conflito de estado, se adotado; manter consistente |

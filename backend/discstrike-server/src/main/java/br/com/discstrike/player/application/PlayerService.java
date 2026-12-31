@@ -3,7 +3,10 @@ package br.com.discstrike.player.application;
 import br.com.discstrike.player.domain.DisplayName;
 import br.com.discstrike.player.domain.ExternalIdentity;
 import br.com.discstrike.player.domain.Player;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,13 @@ public class PlayerService {
     @Transactional(readOnly = true)
     public Player get(UUID id) {
         return players.findById(id).orElseThrow(PlayerNotFoundException::new);
+    }
+
+    /** Public names to show next to identifiers. */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> displayNames(Set<UUID> ids) {
+        return players.findAllById(ids).stream()
+                .collect(Collectors.toMap(Player::id, player -> player.displayName().value()));
     }
 
     @Transactional
