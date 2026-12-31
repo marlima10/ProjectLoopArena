@@ -4,7 +4,7 @@ name: discstrike
 
 services:
   web:
-    image: discstrike-web:local
+    image: discstrike-web:${IMAGE_TAG:-local}
     build: ./frontend
     environment:
       BACKEND_URL: http://server:8080
@@ -24,7 +24,7 @@ services:
 
   # Not published: it is only reachable through the web proxy.
   server:
-    image: discstrike-server:local
+    image: discstrike-server:${IMAGE_TAG:-local}
     build: ./backend
     networks: [app, data]
     depends_on:

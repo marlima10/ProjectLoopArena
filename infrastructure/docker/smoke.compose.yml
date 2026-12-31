@@ -1,0 +1,6 @@
+# Used by scripts/smoke-test.sh: only the web port is published, so the test can run next to the local environment.
+services:
+  postgres:
+    ports: !reset []
+  keycloak:
+    ports: !reset []

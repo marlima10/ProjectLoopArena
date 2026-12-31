@@ -128,6 +128,18 @@ As portas podem ser trocadas no `.env`, mas o realm só aceita o retorno do logi
 
 Esta configuração serve só para desenvolvimento: o Keycloak roda em modo dev, sem HTTPS.
 
+## Teste de fumaça
+
+Com o Docker Desktop aberto, este comando cria as imagens, sobe um ambiente descartável, confere se a interface abre e se o servidor responde pelo proxy, e remove tudo no final. No PowerShell, na raiz do repositório:
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" scripts/smoke-test.sh
+```
+
+No Git Bash, Linux ou macOS, use `scripts/smoke-test.sh`. Ele leva cerca de 1 minuto depois da primeira vez, gera as próprias senhas e não usa o seu `.env`, os seus dados nem as portas do ambiente local.
+
+Se algo falhar, o comando termina com código diferente de zero, mostra os últimos logs e guarda os completos em `smoke-logs/`. A mesma verificação roda a cada pull request ([Smoke test](.github/workflows/smoke-test.yml)), e para isso o Docker Desktop precisa estar aberto na máquina do runner.
+
 ## Contribuição
 
 Leia o [AGENTS.md](AGENTS.md) antes de editar. Não inclua senhas, tokens, chaves ou arquivos privados no repositório.
