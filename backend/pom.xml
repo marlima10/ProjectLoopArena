@@ -24,6 +24,7 @@
 
     <properties>
         <java.version>25</java.version>
+        <archunit.version>1.5.1</archunit.version>
         <jacoco.version>0.8.16</jacoco.version>
         <coverage.line.minimum>0.80</coverage.line.minimum>
     </properties>
@@ -34,6 +35,11 @@
                 <groupId>br.com.discstrike</groupId>
                 <artifactId>discstrike-engine</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit6</artifactId>
+                <version>${archunit.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -105,8 +111,10 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <showWarnings>true</showWarnings>
+                    <failOnWarning>true</failOnWarning>
                     <compilerArgs>
-                        <arg>-Xlint:all</arg>
+                        <!-- "processing" only reports annotations that no processor handles. -->
+                        <arg>-Xlint:all,-processing</arg>
                     </compilerArgs>
                 </configuration>
             </plugin>

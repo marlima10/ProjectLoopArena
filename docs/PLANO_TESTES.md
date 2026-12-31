@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 244 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 11 testes e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 17 testes e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -8,7 +8,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 |---|---|---|
 | Unitário engine | JUnit Jupiter, AssertJ | Geometria, física, regras, máquina de estados sem Spring |
 | Unitário server | JUnit, Mockito | Serviços, autorização, orquestração, relógio simulado, persistência mockada |
-| Arquitetura | ArchUnit (e regras de dependências Maven) | Engine sem import de Spring/JPA, domínio sem adaptadores |
+| Arquitetura | ArchUnit (e regras de dependências Maven) | Engine só com Java puro, sem relógio e com camadas; domínio sem frameworks nem adaptadores; módulos sem ciclos; sem injeção em campo nem `System.out` |
 | API | MockMvc | Validação, status, serialização, erros e segurança |
 | Integração | Spring Boot Test, Testcontainers PostgreSQL, Failsafe | Flyway, transações, idempotência, concorrência, recuperação |
 | WebSocket | Cliente STOMP de integração | Handshake, CSRF, autorização, ordem, reconexão |
@@ -60,6 +60,10 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 ### Situação da matriz
 
 O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. RULE-07 e RULE-08 estão cobertas nas transições; os prazos de 60 s e 45 s dependem do relógio do servidor. RULE-10 e RULE-11 (desconexão) serão testadas na tarefa 4.4.
+
+### Lint
+
+No backend, os avisos do compilador (`-Xlint:all`, menos `processing`) quebram o build; não há ferramenta de estilo separada. No frontend, `npm run lint` usa ESLint com regras estritas de TypeScript, Angular e acessibilidade, e `npm run format:check` usa Prettier. O Frontend CI também roda `npm audit` e falha com vulnerabilidades altas ou críticas. A análise de dependências do backend ainda não foi configurada.
 
 ## Metas iniciais de desempenho (hipóteses)
 
