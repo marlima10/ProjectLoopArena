@@ -16,6 +16,8 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(useMainMethod = UseMainMethod.ALWAYS, properties = {
     "discstrike.oidc.client-secret=test-only",
+    // Tests control the clock, so only the ones about the scheduler turn it on.
+    "discstrike.match.deadline-scheduler.enabled=false",
     "springdoc.writer-with-order-by-keys=true",
     "springdoc.override-with-generic-response=false",
     "springdoc.default-produces-media-type=application/json",

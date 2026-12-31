@@ -50,6 +50,26 @@ O servidor SHALL conceder 60 s de tolerância a partir da detecção da desconex
 - **THEN** o servidor SHALL aguardar a tolerância do adversário
 - **AND** o adversário SHALL vencer se retornar a tempo; caso contrário, a partida SHALL terminar abandonada sem vencedor
 
+#### Scenario: Retorno no limite da tolerância
+
+- **WHEN** um jogador volta aos 60 s exatos ou depois, com a decisão ainda pendente
+- **THEN** a ausência dele SHALL NOT ser desfeita
+
+### Requirement: Desistência
+
+O servidor SHALL permitir que um participante desista, com vitória do adversário e motivo registrado. A desistência SHALL ser idempotente e, durante uma simulação, SHALL ser gravada e aplicada somente na liquidação do lançamento.
+
+#### Scenario: Desistência durante a simulação
+
+- **WHEN** um jogador desiste enquanto um lançamento é simulado
+- **THEN** o servidor SHALL responder 202, concluir a simulação e encerrar a partida por desistência junto com o resultado do lançamento
+- **AND** se o próprio lançamento encerrar a partida, o resultado dele SHALL prevalecer
+
+#### Scenario: Desistência repetida
+
+- **WHEN** a desistência é enviada de novo ou a partida já terminou
+- **THEN** o servidor SHALL devolver o estado atual sem gravar outra transição
+
 ### Requirement: Recuperação de partida
 
 O servidor SHALL recuperar comandos aceitos ainda não liquidados usando checkpoint e versão/config correspondentes ou sinalizar recuperação explícita.

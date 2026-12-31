@@ -1,5 +1,6 @@
 package br.com.discstrike.match.application;
 
+import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchDeadline;
 import br.com.discstrike.match.domain.MatchTransition;
@@ -23,10 +24,13 @@ public interface MatchRepository {
     List<MatchDeadline> findDue(Instant now, Optional<MatchDeadline> after, int limit);
 
     /**
-     * Stores the match, its checkpoint, its events and the score of the current round. New rounds and shots belong
-     * to who makes the transition.
+     * Stores the match, its checkpoint, its events and its rounds, including one that starts now. Shots belong to
+     * who makes the transition.
      *
      * @throws StaleMatchStateException if the stored match is not in the version right before this one
      */
     void save(MatchTransition transition);
+
+    /** Whether the team was marked as ready in the interval after that round. */
+    boolean wasReady(UUID matchId, int roundNumber, Team team);
 }

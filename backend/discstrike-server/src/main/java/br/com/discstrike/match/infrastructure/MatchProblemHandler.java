@@ -2,7 +2,7 @@ package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.match.application.MatchNotFoundException;
 import br.com.discstrike.match.application.StaleMatchStateException;
-import br.com.discstrike.match.domain.ShotRefusedException;
+import br.com.discstrike.match.domain.MatchRefusedException;
 import br.com.discstrike.shared.ApiProblem;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -25,7 +25,7 @@ class MatchProblemHandler {
     }
 
     @ExceptionHandler
-    ProblemDetail refused(ShotRefusedException exception) {
+    ProblemDetail refused(MatchRefusedException exception) {
         ProblemDetail problem = switch (exception.refusal()) {
             case COMMAND_ID_CONFLICT -> ApiProblem.of(HttpStatus.CONFLICT, "COMMAND_ID_CONFLICT",
                     "Comando já usado", "Este comando já foi aceito com outros dados. Use um novo identificador.");
@@ -33,9 +33,11 @@ class MatchProblemHandler {
                     "Aguarde a jogada do adversário.");
             case MATCH_NOT_AIMING -> ApiProblem.of(HttpStatus.CONFLICT, "MATCH_NOT_AIMING",
                     "Lançamento indisponível", "A partida não está esperando um lançamento agora.");
+            case MATCH_NOT_IN_INTERVAL -> ApiProblem.of(HttpStatus.CONFLICT, "MATCH_NOT_IN_INTERVAL",
+                    "Fora do intervalo", "A partida não está no intervalo entre rodadas.");
             case STALE_MATCH_STATE -> staleMatchState();
             case DEADLINE_EXPIRED -> ApiProblem.of(HttpStatus.CONFLICT, "DEADLINE_EXPIRED", "Tempo esgotado",
-                    "O prazo deste lançamento terminou.");
+                    "O prazo para esta ação terminou.");
             case INVALID_PARAMETER -> ApiProblem.of(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
                     "Lançamento inválido", "Confira ângulo, força e giro e use até 3 casas decimais.");
             case INVALID_POSITION -> ApiProblem.of(HttpStatus.BAD_REQUEST, "INVALID_POSITION", "Posição inválida",

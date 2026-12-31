@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Matches and a simple valid transition. What an expired deadline really does belongs to task 4.4. */
+/** Matches and a simple valid transition. Tests that need the real rules use DeadlinePolicy. */
 final class MatchFixture {
 
     static final MatchEngine ENGINE = new MatchEngine(PhysicsConfig.java1(), MatchRules.digital03());

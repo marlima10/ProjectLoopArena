@@ -3,6 +3,7 @@ package br.com.discstrike.engine.match;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.discstrike.engine.model.Side;
 import br.com.discstrike.engine.model.Team;
@@ -326,6 +327,49 @@ class MatchEngineTest {
         return new PhysicsConfig("test", base.ticksPerSecond(), base.solverPasses(), base.linearDeceleration(),
                 base.angularDeceleration(), base.wallRestitution(), base.discRestitution(), base.contactFriction(),
                 base.maxLaunchSpeed(), base.restSpeed(), base.restSpin(), base.settleTicks(), maxTicks);
+    }
+
+    @Test
+    void aTeamCanGiveUpWhileAimingOrInTheInterval() {
+        MatchState aiming = engine.start(Team.RED);
+        MatchState interval = engine.markReady(winRound(aiming, Team.RED), Team.RED);
+
+        for (MatchState state : List.of(aiming, interval)) {
+            MatchState ended = engine.resign(state, Team.BLUE);
+
+            assertThat(ended.phase()).isEqualTo(MatchPhase.ABANDONED);
+            assertThat(ended.winner()).contains(Team.BLUE);
+            assertThat(ended.endReason()).contains(EndReason.RESIGNED);
+            assertThat(ended.round()).isEqualTo(state.round());
+            assertThat(ended.roundWins()).isEqualTo(state.roundWins());
+            assertThat(ended.readyTeams()).isEmpty();
+        }
+    }
+
+    @Test
+    void anAbsenceEndsTheMatchWithOrWithoutAWinner() {
+        MatchState aiming = engine.start(Team.RED);
+
+        MatchState won = engine.disconnect(aiming, Optional.of(Team.RED));
+        MatchState empty = engine.disconnect(aiming, Optional.empty());
+
+        assertThat(List.of(won.phase(), empty.phase())).containsOnly(MatchPhase.ABANDONED);
+        assertThat(won.winner()).contains(Team.RED);
+        assertThat(empty.winner()).isEmpty();
+        assertThat(won.endReason()).contains(EndReason.DISCONNECTED).isEqualTo(empty.endReason());
+    }
+
+    @Test
+    void aMatchIsNotAbandonedDuringAShotOrAfterItsEnd() {
+        MatchState aiming = engine.start(Team.RED);
+        MatchState simulating = accepted(engine.launch(aiming, shot(Team.RED, SCORING_POWER)));
+        MatchState ended = engine.resign(aiming, Team.BLUE);
+
+        for (MatchState state : List.of(simulating, ended)) {
+            assertThatThrownBy(() -> engine.resign(state, Team.RED)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> engine.disconnect(state, Optional.empty()))
+                    .isInstanceOf(IllegalStateException.class);
+        }
     }
 
     private MatchState winRound(MatchState state, Team winner) {

@@ -1,6 +1,7 @@
 package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.match.MatchState;
+import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.StaleMatchStateException;
 import br.com.discstrike.match.domain.Match;
@@ -95,9 +96,35 @@ class JpaMatchRepository implements MatchRepository {
         if (updated == 0) {
             throw new StaleMatchStateException(match.id(), previousVersion);
         }
-        currentRound(match).update(match.state(), transition.occurredAt());
+        saveRounds(transition);
         persistCheckpointAndEvents(transition, lastSettledShot(transition));
         entities.flush();
+    }
+
+    @Override
+    public boolean wasReady(UUID matchId, int roundNumber, Team team) {
+        return findRound(matchId, roundNumber).filter(round -> round.isReady(team)).isPresent();
+    }
+
+    private void saveRounds(MatchTransition transition) {
+        Match match = transition.match();
+        boolean started = false;
+        boolean decided = false;
+        for (MatchEvent event : transition.events()) {
+            switch (event) {
+                case MatchEvent.RoundReadyChanged(var number, var readyTeams) ->
+                        round(match.id(), number).markReady(readyTeams);
+                case MatchEvent.RoundStarted _ -> started = true;
+                case MatchEvent.RoundFinished _ -> decided = true;
+                default -> { /* does not change a round by itself */ }
+            }
+        }
+        if (started) {
+            entities.persist(new RoundEntity(match.id(), match.state().round(), transition.occurredAt()));
+        } else {
+            round(match.id(), match.state().round().number())
+                    .update(match.state(), decided, transition.occurredAt());
+        }
     }
 
     private List<MatchPlayer> playersOf(UUID matchId) {
@@ -110,13 +137,19 @@ class JpaMatchRepository implements MatchRepository {
                 .toList();
     }
 
-    private RoundEntity currentRound(Match match) {
+    private RoundEntity round(UUID matchId, int number) {
+        return findRound(matchId, number)
+                .orElseThrow(() -> new IllegalStateException("Match " + matchId + " has no round " + number));
+    }
+
+    private Optional<RoundEntity> findRound(UUID matchId, int number) {
         return entities.createQuery(
                         "select r from RoundEntity r where r.matchId = :matchId and r.number = :number",
                         RoundEntity.class)
-                .setParameter("matchId", match.id())
-                .setParameter("number", (short) match.state().round().number())
-                .getSingleResult();
+                .setParameter("matchId", matchId)
+                .setParameter("number", (short) number)
+                .getResultStream()
+                .findFirst();
     }
 
     /** The shot settled now or, if there is none, the one of the previous checkpoint. */

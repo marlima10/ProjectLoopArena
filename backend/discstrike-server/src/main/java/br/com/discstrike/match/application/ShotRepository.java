@@ -1,5 +1,6 @@
 package br.com.discstrike.match.application;
 
+import br.com.discstrike.match.domain.ExpiredTurn;
 import br.com.discstrike.match.domain.Shot;
 import br.com.discstrike.match.domain.ShotSettlement;
 import br.com.discstrike.match.domain.ShotStatus;
@@ -25,4 +26,7 @@ public interface ShotRepository {
 
     /** Stores the end of an accepted shot in the transaction of the match transition that follows it. */
     void settle(ShotSettlement settlement);
+
+    /** Stores an attempt lost without a launch, in the transaction of the match transition that follows it. */
+    void expire(ExpiredTurn expired);
 }

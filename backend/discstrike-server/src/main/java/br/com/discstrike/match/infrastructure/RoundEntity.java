@@ -1,5 +1,6 @@
 package br.com.discstrike.match.infrastructure;
 
+import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.match.RoundState;
 import br.com.discstrike.engine.model.Side;
@@ -11,6 +12,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /** Score and situation of a round, for queries; the official state is in the checkpoint. */
@@ -47,6 +49,10 @@ class RoundEntity {
     private short regularLimit;
     @Column(name = "extra_pairs", nullable = false)
     private short extraPairs;
+    @Column(name = "red_next_ready", nullable = false)
+    private boolean redNextReady;
+    @Column(name = "blue_next_ready", nullable = false)
+    private boolean blueNextReady;
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
     @Column(name = "ended_at")
@@ -67,8 +73,12 @@ class RoundEntity {
         this.startedAt = startedAt;
     }
 
-    /** Follows the match until the round ends; what comes later in the match does not change it. */
-    void update(MatchState match, Instant now) {
+    /**
+     * Follows the match until the round ends; what comes later in the match does not change it.
+     *
+     * @param decided whether the round ended now with a winner, even if the match was abandoned right after it
+     */
+    void update(MatchState match, boolean decided, Instant now) {
         if (endedAt != null) {
             return;
         }
@@ -76,17 +86,23 @@ class RoundEntity {
         redScore = (short) round.score().red();
         blueScore = (short) round.score().blue();
         extraPairs = (short) (round.shotLimit() - regularLimit);
-        switch (match.phase()) {
-            case AIMING, SIMULATING -> { /* still in progress */ }
-            case ROUND_INTERVAL, FINISHED -> {
-                status = FINISHED;
-                winnerTeam = round.score().leader().orElseThrow();
-                endedAt = now;
-            }
-            case ABANDONED -> {
-                status = ABANDONED;
-                endedAt = now;
-            }
+        if (decided) {
+            status = FINISHED;
+            winnerTeam = round.score().leader().orElseThrow();
+            endedAt = now;
+        } else if (match.phase() == MatchPhase.ABANDONED) {
+            status = ABANDONED;
+            endedAt = now;
         }
+    }
+
+    /** Teams ready for the round after this one. */
+    void markReady(Set<Team> teams) {
+        redNextReady = teams.contains(Team.RED);
+        blueNextReady = teams.contains(Team.BLUE);
+    }
+
+    boolean isReady(Team team) {
+        return team == Team.RED ? redNextReady : blueNextReady;
     }
 }

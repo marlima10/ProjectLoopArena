@@ -167,7 +167,7 @@ class MatchSettlementTest {
     private static ShotSettlement settle(Match simulating, MatchRules rules) {
         ShotSimulation simulation = simulating.engine(rules).simulate(simulating.state());
         simulation.runToEnd();
-        return simulating.settle(UUID.randomUUID(), simulation, rules, NOW);
+        return simulating.settle(UUID.randomUUID(), simulation, Optional.empty(), rules, NOW);
     }
 
     private static Match started(MatchRules rules, PhysicsConfig physics) {

@@ -6,13 +6,14 @@ import br.com.discstrike.match.application.ShotRepository.AcceptedCommand;
 import br.com.discstrike.match.domain.AcceptedLaunch;
 import br.com.discstrike.match.domain.LaunchRequest;
 import br.com.discstrike.match.domain.Match;
+import br.com.discstrike.match.domain.MatchRefusal;
 import br.com.discstrike.match.domain.MatchTransition;
-import br.com.discstrike.match.domain.ShotRefusal;
 import br.com.discstrike.match.domain.ShotStatus;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,14 +27,17 @@ public class ShotService {
 
     private final MatchCoordinator coordinator;
     private final ShotRepository shots;
+    private final AttendanceRepository attendances;
     private final ShotRunner runner;
     private final MatchRules rules;
     private final Clock clock;
 
     public ShotService(
-            MatchCoordinator coordinator, ShotRepository shots, ShotRunner runner, MatchRules rules, Clock clock) {
+            MatchCoordinator coordinator, ShotRepository shots, AttendanceRepository attendances, ShotRunner runner,
+            MatchRules rules, Clock clock) {
         this.coordinator = coordinator;
         this.shots = shots;
+        this.attendances = attendances;
         this.runner = runner;
         this.rules = rules;
         this.clock = clock;
@@ -41,10 +45,11 @@ public class ShotService {
 
     /**
      * Accepts a launch or finds the one already accepted for the same command. When it returns, the shot is
-     * committed; its simulation only starts then and is not waited for.
+     * committed; its simulation only starts then and is not waited for. A match already decided by an absence takes
+     * no new launch, even if it has not been ended yet.
      *
      * @throws MatchNotFoundException also when the player is not in the match, so that its existence is not revealed
-     * @throws br.com.discstrike.match.domain.ShotRefusedException if the launch is refused; nothing is stored
+     * @throws br.com.discstrike.match.domain.MatchRefusedException if the launch is refused; nothing is stored
      */
     public ShotReceipt launch(UUID matchId, UUID playerId, LaunchRequest request) {
         String bodyHash = hash(request);
@@ -56,8 +61,12 @@ public class ShotService {
                 receipt.set(repeat(match, previous.get(), bodyHash));
                 return Optional.empty();
             }
+            Instant now = clock.instant();
             AcceptedLaunch accepted = match.launch(
-                    request, team, UUID.randomUUID(), UUID.randomUUID(), match.engine(rules), clock.instant());
+                    request, team, UUID.randomUUID(), UUID.randomUUID(), match.engine(rules), now);
+            if (attendances.find(matchId).departure(now).isPresent()) {
+                throw match.refused(MatchRefusal.MATCH_NOT_AIMING);
+            }
             shots.accept(accepted.shot(), bodyHash);
             MatchTransition transition = accepted.transition();
             receipt.set(new ShotReceipt(
@@ -70,7 +79,7 @@ public class ShotService {
 
     private static ShotReceipt repeat(Match match, AcceptedCommand previous, String bodyHash) {
         if (!previous.bodyHash().equals(bodyHash)) {
-            throw match.refused(ShotRefusal.COMMAND_ID_CONFLICT);
+            throw match.refused(MatchRefusal.COMMAND_ID_CONFLICT);
         }
         return new ShotReceipt(previous.shotId(), previous.status(), match.stateVersion(), true);
     }

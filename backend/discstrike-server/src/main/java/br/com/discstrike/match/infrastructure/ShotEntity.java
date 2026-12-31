@@ -2,6 +2,7 @@ package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.match.application.ShotRepository.AcceptedCommand;
+import br.com.discstrike.match.domain.ExpiredTurn;
 import br.com.discstrike.match.domain.LaunchRequest;
 import br.com.discstrike.match.domain.Shot;
 import br.com.discstrike.match.domain.ShotStatus;
@@ -18,7 +19,10 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Launch of a player, in the public units. The result exists only when the shot is settled, never when voided. */
+/**
+ * Attempt of a player: a launch, in the public units, or a timeout, which has neither launch data nor result. The
+ * result of a launch exists only when it is settled, never when voided.
+ */
 @Entity
 @Table(name = "shot")
 class ShotEntity {
@@ -90,6 +94,20 @@ class ShotEntity {
         spinDegPerSec = request.spinDegPerSec();
         status = ShotStatus.ACCEPTED;
         acceptedAt = shot.acceptedAt();
+    }
+
+    ShotEntity(ExpiredTurn expired, UUID roundId, UUID matchPlayerId) {
+        id = expired.shotId();
+        matchId = expired.transition().match().id();
+        this.roundId = roundId;
+        this.matchPlayerId = matchPlayerId;
+        team = expired.team();
+        teamAttempt = (short) expired.attempt();
+        kind = "TIMEOUT";
+        acceptedStateVersion = expired.transition().match().stateVersion();
+        status = ShotStatus.SETTLED;
+        acceptedAt = expired.transition().occurredAt();
+        settledAt = acceptedAt;
     }
 
     /** @param resultJson null when the shot was voided */

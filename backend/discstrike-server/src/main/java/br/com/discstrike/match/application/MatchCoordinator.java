@@ -1,5 +1,6 @@
 package br.com.discstrike.match.application;
 
+import br.com.discstrike.lobby.application.RoomService;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchTransition;
 import java.util.Optional;
@@ -9,16 +10,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** The only way to change a match in progress: one change at a time per match, each in its own transaction. */
+/**
+ * The only way to change a match in progress: one change at a time per match, each in its own transaction. The change
+ * that ends the match also reopens its room.
+ */
 @Service
 public class MatchCoordinator {
 
     private final MatchRepository matches;
+    private final RoomService rooms;
     private final TransactionOperations transaction;
     private final MatchLocks locks = new MatchLocks();
 
-    public MatchCoordinator(MatchRepository matches, TransactionOperations transaction) {
+    public MatchCoordinator(MatchRepository matches, RoomService rooms, TransactionOperations transaction) {
         this.matches = matches;
+        this.rooms = rooms;
         this.transaction = transaction;
     }
 
@@ -43,6 +49,9 @@ public class MatchCoordinator {
         transition.ifPresent(next -> {
             requireNextVersion(match, next.match());
             matches.save(next);
+            if (next.match().isOver()) {
+                rooms.finishMatch(next.match().roomId());
+            }
         });
         return transition;
     }

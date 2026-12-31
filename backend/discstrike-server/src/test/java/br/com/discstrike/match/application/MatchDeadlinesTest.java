@@ -1,7 +1,10 @@
 package br.com.discstrike.match.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.lobby.application.RoomService;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchDeadline;
 import br.com.discstrike.match.domain.MatchTransition;
@@ -182,7 +185,8 @@ class MatchDeadlinesTest {
     }
 
     private MatchDeadlines deadlinesAt(Instant now, Executor executor) {
-        return new MatchDeadlines(matches, new MatchCoordinator(matches, TransactionOperations.withoutTransaction()),
+        return new MatchDeadlines(matches,
+                new MatchCoordinator(matches, mock(RoomService.class), TransactionOperations.withoutTransaction()),
                 MatchFixture::nextTurn, Clock.fixed(now, ZoneOffset.UTC), executor);
     }
 
@@ -233,6 +237,11 @@ class MatchDeadlinesTest {
                 throw new StaleMatchStateException(match.id(), match.stateVersion() - 1);
             }
             stored.put(match.id(), match);
+        }
+
+        @Override
+        public boolean wasReady(UUID matchId, int roundNumber, Team team) {
+            throw new UnsupportedOperationException();
         }
     }
 }

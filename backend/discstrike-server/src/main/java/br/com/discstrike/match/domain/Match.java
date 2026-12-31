@@ -16,6 +16,7 @@ import br.com.discstrike.engine.rules.MatchRules;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -94,11 +95,11 @@ public record Match(
      * Accepts the launch of a team, whose disc starts to be simulated and has no deadline.
      *
      * @param engine with the physics and rules frozen in this match
-     * @throws ShotRefusedException if the launch is not allowed now or is not legal
+     * @throws MatchRefusedException if the launch is not allowed now or is not legal
      */
     public AcceptedLaunch launch(
             LaunchRequest request, Team team, UUID shotId, UUID discId, MatchEngine engine, Instant now) {
-        Optional<ShotRefusal> refusal = refusalOf(request, team, now);
+        Optional<MatchRefusal> refusal = refusalOf(request, team, now);
         if (refusal.isPresent()) {
             throw refused(refusal.get());
         }
@@ -119,22 +120,68 @@ public record Match(
      * result (ADR 019).
      *
      * @param simulation created from this same state
+     * @param departure ends the match after this shot, unless the shot itself already ends it
      */
-    public ShotSettlement settle(UUID shotId, ShotSimulation simulation, MatchRules rules, Instant now) {
+    public ShotSettlement settle(
+            UUID shotId, ShotSimulation simulation, Optional<Departure> departure, MatchRules rules, Instant now) {
         RoundState round = state.round();
         return switch (engine(rules).settle(state, simulation)) {
             case ShotOutcome.Settled(MatchState next, List<UUID> removedDiscIds, ShotMetrics metrics) -> {
                 ShotResult result =
                         new ShotResult(next.round().discs(), next.round().score(), removedDiscIds, metrics);
                 yield new ShotSettlement(shotId, Optional.of(result),
-                        follow(next, new MatchEvent.ShotSettled(shotId, result), rules, now));
+                        follow(next, new MatchEvent.ShotSettled(shotId, result), departure, rules, now));
             }
             case ShotOutcome.Voided(MatchState next) -> {
                 MatchEvent voided = new MatchEvent.ShotVoided(
                         shotId, round.turn(), round.shotsUsed().of(round.turn()), next.round().discs());
-                yield new ShotSettlement(shotId, Optional.empty(), follow(next, voided, rules, now));
+                yield new ShotSettlement(shotId, Optional.empty(), follow(next, voided, departure, rules, now));
             }
         };
+    }
+
+    /** The launch clock ran out: the attempt is lost and no disc is created. */
+    public ExpiredTurn expireTurn(UUID shotId, MatchRules rules, Instant now) {
+        RoundState round = state.round();
+        Team team = round.turn();
+        MatchState next = engine(rules).timeout(state);
+        int attempt = next.round().shotsUsed().of(team);
+        return new ExpiredTurn(shotId, round.number(), team, attempt,
+                follow(next, new MatchEvent.TurnExpired(team, attempt), Optional.empty(), rules, now));
+    }
+
+    /**
+     * Marks a team as ready during the interval. The next round starts when both are.
+     *
+     * @param roundNumber round that ended, as seen by the player
+     * @throws MatchRefusedException if that interval is not open
+     */
+    public MatchTransition markReady(Team team, int roundNumber, MatchRules rules, Instant now) {
+        readyRefusal(roundNumber, now).ifPresent(refusal -> {
+            throw refused(refusal);
+        });
+        Set<Team> readyTeams = EnumSet.of(team);
+        readyTeams.addAll(state.readyTeams());
+        MatchEvent ready = new MatchEvent.RoundReadyChanged(roundNumber, readyTeams);
+        MatchState next = engine(rules).markReady(state, team);
+        return next.phase() == MatchPhase.ROUND_INTERVAL
+                ? advance(next, deadlineAt, List.of(ready), now)
+                : startRound(next, List.of(ready), now);
+    }
+
+    /** The interval is over. */
+    public MatchTransition startNextRound(MatchRules rules, Instant now) {
+        return startRound(engine(rules).startNextRound(state), List.of(), now);
+    }
+
+    /** Ends the match now. A shot being simulated has to be settled first. */
+    public MatchTransition end(Departure departure, MatchRules rules, Instant now) {
+        MatchState ended = departure.apply(engine(rules), state);
+        return advance(ended, Optional.empty(), List.of(matchFinished(ended)), now);
+    }
+
+    public boolean isOver() {
+        return state.endReason().isPresent();
     }
 
     /**
@@ -160,8 +207,8 @@ public record Match(
         return new MatchEngine(physics, rules);
     }
 
-    public ShotRefusedException refused(ShotRefusal refusal) {
-        return new ShotRefusedException(refusal, stateVersion);
+    public MatchRefusedException refused(MatchRefusal refusal) {
+        return new MatchRefusedException(refusal, stateVersion);
     }
 
     public Optional<MatchDeadline> deadline() {
@@ -183,10 +230,19 @@ public record Match(
     }
 
     /** Adds to the end of an attempt what comes after it: another turn, the interval or the end of the match. */
-    private MatchTransition follow(MatchState next, MatchEvent attemptEnd, MatchRules rules, Instant now) {
+    private MatchTransition follow(
+            MatchState next, MatchEvent attemptEnd, Optional<Departure> departure, MatchRules rules, Instant now) {
         RoundState round = next.round();
         List<MatchEvent> events = new ArrayList<>();
         events.add(attemptEnd);
+        if (departure.isPresent() && next.endReason().isEmpty()) {
+            if (next.phase() == MatchPhase.ROUND_INTERVAL) {
+                events.add(roundFinished(next, Optional.empty()));
+            }
+            MatchState ended = departure.get().apply(engine(rules), next);
+            events.add(matchFinished(ended));
+            return advance(ended, Optional.empty(), events, now);
+        }
         Optional<Instant> deadline = switch (next.phase()) {
             case AIMING -> {
                 Instant turnEndsAt = now.plus(TURN_TIME);
@@ -217,6 +273,17 @@ public record Match(
         return advance(next, deadline, events, now);
     }
 
+    /** @param before what happened in this same change before the round started */
+    private MatchTransition startRound(MatchState next, List<MatchEvent> before, Instant now) {
+        RoundState round = next.round();
+        Instant turnEndsAt = now.plus(TURN_TIME);
+        List<MatchEvent> events = new ArrayList<>(before);
+        events.add(new MatchEvent.RoundStarted(round.number(), round.redSide(), round.starter()));
+        events.add(new MatchEvent.TurnStarted(
+                round.turn(), playerOf(round.turn()), turnEndsAt, round.shotLimit()));
+        return advance(next, Optional.of(turnEndsAt), events, now);
+    }
+
     private static MatchEvent roundFinished(MatchState state, Optional<Instant> intervalEndsAt) {
         RoundState round = state.round();
         return new MatchEvent.RoundFinished(
@@ -232,33 +299,45 @@ public record Match(
     }
 
     /** In the order of docs/API_REST.md: round, turn, phase, version, deadline and precision. */
-    private Optional<ShotRefusal> refusalOf(LaunchRequest request, Team team, Instant now) {
+    private Optional<MatchRefusal> refusalOf(LaunchRequest request, Team team, Instant now) {
         MatchPhase phase = state.phase();
         if (phase != MatchPhase.AIMING && phase != MatchPhase.SIMULATING) {
-            return Optional.of(ShotRefusal.MATCH_NOT_AIMING);
+            return Optional.of(MatchRefusal.MATCH_NOT_AIMING);
         }
         if (team != state.round().turn()) {
-            return Optional.of(ShotRefusal.WRONG_TURN);
+            return Optional.of(MatchRefusal.WRONG_TURN);
         }
         if (phase != MatchPhase.AIMING) {
-            return Optional.of(ShotRefusal.MATCH_NOT_AIMING);
+            return Optional.of(MatchRefusal.MATCH_NOT_AIMING);
         }
         if (request.expectedStateVersion() != stateVersion) {
-            return Optional.of(ShotRefusal.STALE_MATCH_STATE);
+            return Optional.of(MatchRefusal.STALE_MATCH_STATE);
         }
         if (isExpired(deadline().orElseThrow(), now)) {
-            return Optional.of(ShotRefusal.DEADLINE_EXPIRED);
+            return Optional.of(MatchRefusal.DEADLINE_EXPIRED);
         }
-        return request.isTooPrecise() ? Optional.of(ShotRefusal.INVALID_PARAMETER) : Optional.empty();
+        return request.isTooPrecise() ? Optional.of(MatchRefusal.INVALID_PARAMETER) : Optional.empty();
     }
 
-    private static ShotRefusal refusalOf(LaunchRejection rejection) {
+    private Optional<MatchRefusal> readyRefusal(int roundNumber, Instant now) {
+        if (state.phase() != MatchPhase.ROUND_INTERVAL) {
+            return Optional.of(MatchRefusal.MATCH_NOT_IN_INTERVAL);
+        }
+        if (roundNumber != state.round().number()) {
+            return Optional.of(MatchRefusal.STALE_MATCH_STATE);
+        }
+        return isExpired(deadline().orElseThrow(), now)
+                ? Optional.of(MatchRefusal.DEADLINE_EXPIRED)
+                : Optional.empty();
+    }
+
+    private static MatchRefusal refusalOf(LaunchRejection rejection) {
         return switch (rejection) {
-            case MATCH_NOT_AIMING -> ShotRefusal.MATCH_NOT_AIMING;
-            case WRONG_TURN -> ShotRefusal.WRONG_TURN;
-            case INVALID_PARAMETER -> ShotRefusal.INVALID_PARAMETER;
-            case INVALID_POSITION -> ShotRefusal.INVALID_POSITION;
-            case DISC_OVERLAP -> ShotRefusal.DISC_OVERLAP;
+            case MATCH_NOT_AIMING -> MatchRefusal.MATCH_NOT_AIMING;
+            case WRONG_TURN -> MatchRefusal.WRONG_TURN;
+            case INVALID_PARAMETER -> MatchRefusal.INVALID_PARAMETER;
+            case INVALID_POSITION -> MatchRefusal.INVALID_POSITION;
+            case DISC_OVERLAP -> MatchRefusal.DISC_OVERLAP;
         };
     }
 }

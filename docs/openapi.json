@@ -96,6 +96,108 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/matches/{matchId}/resign" : {
+      "post" : {
+        "operationId" : "match.resign",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchProgress"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchProgress"
+                }
+              }
+            },
+            "description" : "Desistência gravada. Vale quando o lançamento em simulação terminar."
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "match" ]
+      }
+    },
+    "/api/v1/matches/{matchId}/round-ready" : {
+      "put" : {
+        "operationId" : "match.roundReady",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoundReadyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchProgress"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "match" ]
+      }
+    },
     "/api/v1/matches/{matchId}/shots" : {
       "post" : {
         "operationId" : "shot.launch",
@@ -713,6 +815,50 @@
           }
         }
       },
+      "MatchProgress" : {
+        "type" : "object",
+        "properties" : {
+          "deadlineAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endReason" : {
+            "type" : "string",
+            "enum" : [ "ROUNDS_WON", "PHYSICS_FAILURE", "RESIGNED", "DISCONNECTED" ]
+          },
+          "lastEventSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "phase" : {
+            "type" : "string",
+            "enum" : [ "AIMING", "SIMULATING", "ROUND_INTERVAL", "FINISHED", "ABANDONED" ]
+          },
+          "roundNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundReady" : {
+            "$ref" : "#/components/schemas/Ready"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "winnerTeam" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          }
+        }
+      },
       "MatchSnapshot" : {
         "type" : "object",
         "properties" : {
@@ -874,6 +1020,17 @@
         },
         "required" : [ "code", "detail", "status", "title", "type" ]
       },
+      "Ready" : {
+        "type" : "object",
+        "properties" : {
+          "BLUE" : {
+            "type" : "boolean"
+          },
+          "RED" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ReadyRequest" : {
         "type" : "object",
         "properties" : {
@@ -973,6 +1130,18 @@
             "type" : "string"
           }
         }
+      },
+      "RoundReadyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "roundNumber" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 5,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "roundNumber" ]
       },
       "ShotAccepted" : {
         "type" : "object",

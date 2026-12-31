@@ -1,6 +1,6 @@
 # Modelagem de dados
 
-**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas; em `shot`, o tipo TIMEOUT entra na tarefa 4.4. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
 
 ## Entidades e relacionamentos
 
@@ -26,7 +26,7 @@ erDiagram
 | `room` | id UUID, owner_player_id FK, name varchar(60), visibility PUBLIC/PRIVATE, mode SINGLE, status, invite_code_hash nullable, invite_expires_at nullable, version bigint, created_at | convite aleatório opaco, hash no banco, prazo; proibir entrada quando cheia/em partida |
 | `room_member` | room_id, player_id, seat smallint, ready bool, joined_at | PK(room_id,player_id); unique(room_id,seat); unique(player_id), uma sala por jogador (ADR 020); 2 vagas no MVP; linhas removidas ao sair |
 | `match` | id, room_id FK, status, ruleset_version, physics_version, physics_config jsonb, starter_team, current_team, round_no, state_version bigint, event_seq bigint, deadline_at nullable, winner_team nullable, end_reason, started_at, ended_at | versionamento otimista e autoritativo; guardar versões de física/regras imutáveis |
-| `match_player` | id, match_id, player_id, team RED/BLUE, member_order, role PLAYER, joined_at | unique(match_id,player_id); unique(match_id,team,member_order); congelar lista ao iniciar |
+| `match_player` | id, match_id, player_id, team RED/BLUE, member_order, role PLAYER, joined_at, resigned_at nullable, disconnected_at nullable | unique(match_id,player_id); unique(match_id,team,member_order); congelar lista ao iniciar; `disconnected_at` só existe enquanto o jogador está ausente |
 | `round` | id, match_id, number smallint, starter_team, red_side LEFT/RIGHT, status, red_score, blue_score, winner_team, regular_limit=8, extra_pairs, red_next_ready bool, blue_next_ready bool, started_at, ended_at | unique(match_id,number); 1..5 para rodadas |
 | `shot` | id, match_id, round_id, match_player_id, team, team_attempt, command_id UUID, body_hash, request_state_version, accepted_state_version, kind LAUNCH/TIMEOUT, x_mm,y_mm,angle_deg,power_pct,spin_deg_s, status, result jsonb, accepted_at, settled_at | unique(match_id,match_player_id,command_id); unique(round_id,team,team_attempt) exceto status VOIDED (índice parcial; no máximo um VOIDED por tentativa antes de encerrar); campos do lançamento nulos para timeout |
 | `match_checkpoint` | id, match_id, state_version, last_event_seq, last_settled_shot_id nullable, state jsonb, created_at | unique(match_id,state_version); snapshot absoluto estável; consultar último por versão |
@@ -47,6 +47,16 @@ Na física, o campo `config` toma o lugar de `state`. O exemplo está resumido; 
 ### Aceite do lançamento
 
 `shot.body_hash` é o SHA-256, em UTF-8, de `expectedStateVersion|xMm|yMm|angleDeg|powerPct|spinDegPerSec`, com os números sem zeros à direita. Mudar esse formato faria um retry legítimo de partida em andamento parecer outro comando. `request_state_version` é a versão que o jogador via; `accepted_state_version`, a versão criada pelo aceite. O disco lançado tem ID próprio, diferente do `shot.id`, e fica no checkpoint.
+
+### Prazo esgotado, prontidão e abandono
+
+Um prazo de 45 s esgotado grava um `shot` TIMEOUT, já SETTLED, sem comando, dados de lançamento ou resultado. `accepted_state_version` é a versão criada por ele, e `accepted_at` e `settled_at` são o momento em que foi aplicado. Um TIMEOUT pode ter o mesmo `team_attempt` de um lançamento VOIDED anterior.
+
+`round.red_next_ready` e `round.blue_next_ready` ficam na rodada que terminou e guardam quem marcou pronto no intervalo depois dela. É por eles que um pedido repetido é reconhecido.
+
+`match_player.resigned_at` guarda a primeira desistência; `disconnected_at`, a detecção da ausência atual. Eles não mudam `state_version` por si: a partida só avança quando termina. Uma partida abandonada depois do lançamento que decidiu a rodada mantém essa rodada FINISHED.
+
+A mesma transação que encerra a partida devolve a sala a OPEN (ADR 022). A migration V4 também reabre as salas de partidas que terminaram antes dessa regra.
 
 ### Liquidação do lançamento
 
@@ -72,7 +82,7 @@ Na física, o campo `config` toma o lugar de `state`. O exemplo está resumido; 
 | `round.status` | IN_PROGRESS, FINISHED, ABANDONED |
 | `shot.status` | ACCEPTED, SETTLED, VOIDED, FAILED_RECOVERY |
 
-Os valores que os contratos não fixavam (status de jogador, sala e rodada, e os motivos RESIGNED e DISCONNECTED) são derivação técnica, a confirmar nas tarefas 3.2, 3.3 e 4.4.
+Os valores que os contratos não fixavam (status de jogador, sala e rodada, e os motivos RESIGNED e DISCONNECTED) são derivação técnica. A tarefa 4.4 implementou os dois motivos como estão aqui.
 
 O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogadores por sala, uma sala por jogador, uma partida ativa por sala, um lançamento em simulação por partida e um só comando aceito por versão do estado. O limite de um lançamento anulado por tentativa fica na aplicação, porque o segundo encerra a partida.
 

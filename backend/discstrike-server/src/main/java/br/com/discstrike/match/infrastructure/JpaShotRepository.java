@@ -1,6 +1,8 @@
 package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.match.application.ShotRepository;
+import br.com.discstrike.match.domain.ExpiredTurn;
+import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.Shot;
 import br.com.discstrike.match.domain.ShotSettlement;
 import br.com.discstrike.match.domain.ShotStatus;
@@ -37,18 +39,8 @@ class JpaShotRepository implements ShotRepository {
 
     @Override
     public void accept(Shot shot, String bodyHash) {
-        UUID roundId = entities.createQuery(
-                        "select r.id from RoundEntity r where r.matchId = :matchId and r.number = :number", UUID.class)
-                .setParameter("matchId", shot.matchId())
-                .setParameter("number", (short) shot.roundNumber())
-                .getSingleResult();
-        UUID matchPlayerId = entities.createQuery("""
-                        select p.id from MatchPlayerEntity p
-                        where p.matchId = :matchId and p.playerId = :playerId""", UUID.class)
-                .setParameter("matchId", shot.matchId())
-                .setParameter("playerId", shot.playerId())
-                .getSingleResult();
-        entities.persist(new ShotEntity(shot, roundId, matchPlayerId, bodyHash));
+        entities.persist(new ShotEntity(shot, roundId(shot.matchId(), shot.roundNumber()),
+                matchPlayerId(shot.matchId(), shot.playerId()), bodyHash));
     }
 
     @Override
@@ -69,5 +61,29 @@ class JpaShotRepository implements ShotRepository {
         String result = settlement.result().map(ShotResultDocument::of).map(json::writeValueAsString).orElse(null);
         entities.getReference(ShotEntity.class, settlement.shotId())
                 .settle(settlement.status(), result, settlement.transition().occurredAt());
+    }
+
+    @Override
+    public void expire(ExpiredTurn expired) {
+        Match match = expired.transition().match();
+        entities.persist(new ShotEntity(expired, roundId(match.id(), expired.roundNumber()),
+                matchPlayerId(match.id(), match.playerOf(expired.team()))));
+    }
+
+    private UUID roundId(UUID matchId, int number) {
+        return entities.createQuery(
+                        "select r.id from RoundEntity r where r.matchId = :matchId and r.number = :number", UUID.class)
+                .setParameter("matchId", matchId)
+                .setParameter("number", (short) number)
+                .getSingleResult();
+    }
+
+    private UUID matchPlayerId(UUID matchId, UUID playerId) {
+        return entities.createQuery("""
+                        select p.id from MatchPlayerEntity p
+                        where p.matchId = :matchId and p.playerId = :playerId""", UUID.class)
+                .setParameter("matchId", matchId)
+                .setParameter("playerId", playerId)
+                .getSingleResult();
     }
 }

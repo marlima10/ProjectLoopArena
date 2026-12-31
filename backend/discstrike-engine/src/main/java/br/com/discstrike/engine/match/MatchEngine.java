@@ -102,6 +102,16 @@ public final class MatchEngine {
         return MatchState.playing(MatchPhase.AIMING, next, state.roundWins());
     }
 
+    /** Ends the match because the other team gave up. */
+    public MatchState resign(MatchState state, Team winner) {
+        return abandon(state, EndReason.RESIGNED, Optional.of(winner));
+    }
+
+    /** @param winner team that stayed; empty when nobody did */
+    public MatchState disconnect(MatchState state, Optional<Team> winner) {
+        return abandon(state, EndReason.DISCONNECTED, winner);
+    }
+
     private Optional<LaunchRejection> checkLaunch(MatchState state, LaunchCommand command) {
         RoundState round = state.round();
         if (state.phase() != MatchPhase.AIMING) {
@@ -126,6 +136,15 @@ public final class MatchEngine {
                 .toList();
         RoundState scored = round.withResult(remaining, scoringRule.score(remaining, redSide));
         return new ShotOutcome.Settled(finishAttempt(state, scored), removedIds, simulation.metrics());
+    }
+
+    /** A shot being simulated has to be settled first. */
+    private static MatchState abandon(MatchState state, EndReason reason, Optional<Team> winner) {
+        if (state.phase() != MatchPhase.AIMING && state.phase() != MatchPhase.ROUND_INTERVAL) {
+            throw new IllegalStateException("A match cannot be abandoned in phase " + state.phase());
+        }
+        return new MatchState(
+                MatchPhase.ABANDONED, state.round(), state.roundWins(), Set.of(), winner, Optional.of(reason));
     }
 
     private static MatchState voidShot(MatchState state) {

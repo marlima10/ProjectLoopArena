@@ -2,10 +2,12 @@ package br.com.discstrike.match.application;
 
 import br.com.discstrike.engine.physics.ShotSimulation;
 import br.com.discstrike.engine.rules.MatchRules;
+import br.com.discstrike.match.domain.Departure;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchTransition;
 import br.com.discstrike.match.domain.ShotSettlement;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -26,16 +28,19 @@ public class ShotRunner {
 
     private final MatchCoordinator coordinator;
     private final ShotRepository shots;
+    private final AttendanceRepository attendances;
     private final MatchRules rules;
     private final Clock clock;
     private final Executor executor;
 
     /** @param executor needs no queue limit: there is at most one pending shot per match */
     public ShotRunner(
-            MatchCoordinator coordinator, ShotRepository shots, MatchRules rules, Clock clock,
+            MatchCoordinator coordinator, ShotRepository shots, AttendanceRepository attendances, MatchRules rules,
+            Clock clock,
             @Qualifier("applicationTaskExecutor") Executor executor) {
         this.coordinator = coordinator;
         this.shots = shots;
+        this.attendances = attendances;
         this.rules = rules;
         this.clock = clock;
         this.executor = executor;
@@ -57,7 +62,8 @@ public class ShotRunner {
 
     /**
      * Applies a finished simulation, unless the match is no longer the simulated one or the shot is not the one
-     * accepted in that version and still waiting for its result.
+     * accepted in that version and still waiting for its result. A player who gave up or did not come back during
+     * the simulation ends the match in the same change.
      *
      * @param simulated match the simulation started from
      * @return the transition, already committed; empty if the result came too late
@@ -68,7 +74,9 @@ public class ShotRunner {
                     || !shots.isAccepted(simulated.id(), shotId, simulated.stateVersion())) {
                 return Optional.empty();
             }
-            ShotSettlement settlement = current.settle(shotId, simulation, rules, clock.instant());
+            Instant now = clock.instant();
+            Optional<Departure> departure = attendances.find(current.id()).departure(now);
+            ShotSettlement settlement = current.settle(shotId, simulation, departure, rules, now);
             shots.settle(settlement);
             return Optional.of(settlement.transition());
         });

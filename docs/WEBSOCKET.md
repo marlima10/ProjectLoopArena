@@ -50,7 +50,7 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | GAME_STATE_UPDATED | efêmero | shotId, frameSeq, tick, discos |
 | SHOT_SETTLED | durável | shotId, discos finais, score, removidos, métricas |
 | SHOT_VOIDED | durável | shotId, team, attempt, motivo, discos restaurados |
-| TURN_EXPIRED | durável | team, attempt, motivo |
+| TURN_EXPIRED | durável | team, attempt, reason |
 | TIE_BREAK_STARTED | durável | extraPair, limite por equipe, starterTeam |
 | ROUND_FINISHED | durável | winnerTeam, score, roundWins, intervalEndsAt |
 | ROUND_READY_CHANGED | durável | roundNumber, roundReady por equipe |
@@ -59,9 +59,9 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | PLAYER_DISCONNECTED / PLAYER_RECONNECTED | evento/status de presença | playerId público, graceDeadlineAt, conforme política |
 | MATCH_RECOVERING | status | motivo genérico e possibilidade de retry |
 
-### Eventos do fim de um lançamento
+### Eventos do fim de uma tentativa
 
-Todos os eventos de um lançamento liquidado ou anulado têm a mesma `stateVersion` e saem nesta ordem:
+Todos os eventos de um lançamento liquidado ou anulado, ou de um prazo esgotado, têm a mesma `stateVersion` e saem nesta ordem:
 
 | Situação | Eventos |
 |---|---|
@@ -71,18 +71,41 @@ Todos os eventos de um lançamento liquidado ou anulado têm a mesma `stateVersi
 | Fim da partida | SHOT_SETTLED, ROUND_FINISHED, MATCH_FINISHED |
 | Primeira falha física | SHOT_VOIDED, TURN_STARTED para o mesmo jogador |
 | Segunda falha seguida | SHOT_VOIDED, MATCH_FINISHED sem vencedor |
+| Desistência ou ausência decidida durante a simulação | SHOT_SETTLED ou SHOT_VOIDED, ROUND_FINISHED se a rodada terminou, MATCH_FINISHED |
+
+Quando o prazo de 45 s termina, TURN_EXPIRED ocupa o lugar de SHOT_SETTLED nas quatro primeiras linhas.
+
+### Eventos do intervalo e do abandono
+
+| Situação | Eventos |
+|---|---|
+| Um jogador pronto | ROUND_READY_CHANGED |
+| O segundo jogador pronto | ROUND_READY_CHANGED, ROUND_STARTED, TURN_STARTED |
+| Fim dos 60 s | ROUND_STARTED, TURN_STARTED |
+| Desistência ou ausência na mira ou no intervalo | MATCH_FINISHED |
 
 Payloads:
 
 - SHOT_SETTLED: `shotId`, `discs` (já sem os removidos, no formato do snapshot), `score`, `removedDiscIds` e `metrics` com `distanceMm`, `bounces` e `hits` do disco lançado.
 - SHOT_VOIDED: `shotId`, `team`, `attempt`, `reason` (`PHYSICS_FAILURE`) e `discs`, a mesa como estava antes do lançamento.
+- TURN_EXPIRED: `team`, `attempt` e `reason` (`TIMEOUT`). Nenhum disco entra na mesa.
+- ROUND_READY_CHANGED: `roundNumber`, a rodada que terminou, e `roundReady` com `RED` e `BLUE`, sempre os dois valores atuais.
 - TIE_BREAK_STARTED: `extraPair` (a partir de 1), `shotLimitPerTeam` e `starterTeam`.
-- ROUND_FINISHED: `winnerTeam`, `score`, `roundWins` e `intervalEndsAt`, nulo se a partida terminou.
+- ROUND_FINISHED: `winnerTeam`, `score`, `roundWins` e `intervalEndsAt`, nulo se a partida terminou com a rodada.
 - MATCH_FINISHED: `winnerTeam` (nulo sem vencedor), `endReason` e `roundWins`.
 
 O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`eventSeq` 1), ROUND_STARTED (2) e TURN_STARTED (3). O snapshot de MATCH_STARTED já reflete os três. O nome do jogador não entra em evento gravado, porque pode mudar.
 
 A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST. Eventos de presença podem ser tratados como efêmeros se a política final não exigir persistência; não misturá-los com eventSeq durável sem registrar no banco.
+
+### Presença: ponto de integração
+
+A regra dos 60 s (ADR 016) já funciona no servidor, sem depender do STOMP. A tarefa 5.1 deve chamar `AttendanceService`:
+
+- `disconnected(matchId, playerId)` quando cair a **última** conexão do jogador com a partida. Fechar uma de duas abas não é ausência. Devolve o `graceDeadlineAt` a publicar em PLAYER_DISCONNECTED, ou vazio se a partida já acabou.
+- `reconnected(matchId, playerId)` quando ele voltar a ter uma conexão autorizada. Devolve a partida, que pode ter acabado de terminar com a vitória dele.
+
+As chamadas de um mesmo jogador precisam chegar na ordem em que aconteceram. Repeti-las não tem efeito, e `disconnected` repetido não reinicia a tolerância. Os dois métodos recusam quem não participa da partida e não podem ser chamados dentro de uma transação. Até o primeiro aviso, o jogador conta como presente. Os eventos PLAYER_DISCONNECTED e PLAYER_RECONNECTED não são gravados e ficam para a tarefa 5.2.
 
 ### Frame efêmero
 

@@ -20,6 +20,7 @@ import br.com.discstrike.engine.rules.MatchRules;
 import br.com.discstrike.lobby.application.RoomService;
 import br.com.discstrike.lobby.domain.RoomName;
 import br.com.discstrike.lobby.domain.RoomVisibility;
+import br.com.discstrike.match.application.AttendanceRepository;
 import br.com.discstrike.match.application.MatchCoordinator;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.MatchService;
@@ -29,8 +30,8 @@ import br.com.discstrike.match.application.ShotRunner;
 import br.com.discstrike.match.application.ShotService;
 import br.com.discstrike.match.domain.LaunchRequest;
 import br.com.discstrike.match.domain.Match;
-import br.com.discstrike.match.domain.ShotRefusal;
-import br.com.discstrike.match.domain.ShotRefusedException;
+import br.com.discstrike.match.domain.MatchRefusal;
+import br.com.discstrike.match.domain.MatchRefusedException;
 import br.com.discstrike.player.application.PlayerService;
 import br.com.discstrike.player.domain.ExternalIdentity;
 import br.com.discstrike.shared.ServerIntegrationTest;
@@ -95,6 +96,8 @@ class ShotApiIT {
     private MatchCoordinator coordinator;
     @Autowired
     private ShotRepository shots;
+    @Autowired
+    private AttendanceRepository attendances;
     @Autowired
     private MatchEngine engine;
     @Autowired
@@ -342,8 +345,8 @@ class ShotApiIT {
                 BigDecimal.ZERO, new BigDecimal("68.5"), BigDecimal.ZERO);
 
         assertThatThrownBy(() -> shotsAt(deadline).launch(match.id(), red, request))
-                .isInstanceOfSatisfying(ShotRefusedException.class,
-                        exception -> assertThat(exception.refusal()).isEqualTo(ShotRefusal.DEADLINE_EXPIRED));
+                .isInstanceOfSatisfying(MatchRefusedException.class,
+                        exception -> assertThat(exception.refusal()).isEqualTo(MatchRefusal.DEADLINE_EXPIRED));
         assertNothingChanged();
 
         ShotReceipt accepted = shotsAt(deadline.minusNanos(1_000)).launch(match.id(), red, request);
@@ -443,7 +446,7 @@ class ShotApiIT {
     private MatchState settle() {
         UUID shotId = jdbc.queryForObject(
                 "select id from shot where match_id = ? and status = 'ACCEPTED'", UUID.class, match.id());
-        new ShotRunner(coordinator, shots, rules, Clock.systemUTC(), Runnable::run)
+        new ShotRunner(coordinator, shots, attendances, rules, Clock.systemUTC(), Runnable::run)
                 .start(shotId, matches.findById(match.id()).orElseThrow());
         MatchState settled = matches.findById(match.id()).orElseThrow().state();
         assertThat(settled.phase()).isEqualTo(MatchPhase.AIMING);
@@ -522,7 +525,7 @@ class ShotApiIT {
     }
 
     private ShotService shotsAt(Instant now) {
-        return new ShotService(coordinator, shots, runner, rules, at(now));
+        return new ShotService(coordinator, shots, attendances, runner, rules, at(now));
     }
 
     private static Clock at(Instant now) {
