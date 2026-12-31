@@ -36,7 +36,7 @@ jobs:
 
       - name: Verify
         shell: cmd
-        run: mvnw.cmd -B -ntp verify
+        run: call .\mvnw.cmd -B -ntp verify
 
       - name: Upload test and coverage reports
         if: ${{ !cancelled() }}
