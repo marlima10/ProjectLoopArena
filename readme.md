@@ -1,5 +1,7 @@
 # Loop Arena
 
+![Card do Loop Arena](.github/social-preview.png)
+
 > **Precisão. Estratégia. Impacto.** · Projeto original · Documentação v0.1 · 30/12/2026
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
