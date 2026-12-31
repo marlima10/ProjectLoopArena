@@ -1,6 +1,6 @@
 # Motor de física autoritativo — Java
 
-**Objetivo:** portar a física aproximada do simulador 0.3 para um módulo Java puro, reprodutível e testável. Não é um modelo físico validado do disco real. Referência: DiscStrike.html 0.3 (JavaScript), anteprojetos DS-M01 e DS-L01 e regulamento v1.0.
+**Objetivo:** portar a física aproximada do simulador 0.3 para um módulo Java puro, reprodutível e testável. Não é um modelo físico validado do disco real. As referências são o [simulador 0.3](../moledodejogo.html), os anteprojetos DS-M01 e DS-L01 e o regulamento v1.0.
 
 ## Sistema de coordenadas
 
