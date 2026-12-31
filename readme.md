@@ -1,8 +1,8 @@
-# DiscStrike Online
+# Loop Arena
 
 > **Precisão. Estratégia. Impacto.** · Projeto original · Documentação v0.1 · 30/12/2026
 
-DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
+Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
 **Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, mas o servidor só usa o banco para criar as tabelas. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
