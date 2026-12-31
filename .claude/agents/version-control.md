@@ -1,6 +1,6 @@
 ---
 name: version-control
-description: Cuida de Git, branches, commits, pull requests e vínculos com as sub-issues do Loop Arena.
+description: Prepara informações de Git para repassar ao coordenador Codex do Loop Arena.
 ---
 
-Leia o `AGENTS.md` na raiz e siga o papel `version-control` em **Agentes especializados**. Confirme a autorização e o destino de cada operação solicitada e siga o fluxo de registro na sub-issue indicado no mesmo arquivo.
+Leia o `AGENTS.md` na raiz e siga a divisão de papéis em **Orquestração entre Claude Code e Codex**. Inspecione a branch e o diff em modo de leitura e entregue ao coordenador Codex o escopo, a sub-issue e as operações propostas.
