@@ -21,7 +21,7 @@
 
 ## 3. Identidade e salas
 
-- [ ] 3.1 Definir migrations player, room, room_member, match e restantes; Testcontainers PostgreSQL.
+- [x] 3.1 Definir migrations player, room, room_member, match e restantes; Testcontainers PostgreSQL.
 - [ ] 3.2 Integrar Spring Security OIDC/BFF, sessão, CSRF e perfil autorizado; testes de acesso.
 - [ ] 3.3 Implementar lobby/sala pública e privada, convite opaco, capacidade 2, prontidão e owner.
 - [ ] 3.4 Implementar início da partida, sorteio persistido e checkpoint inicial.

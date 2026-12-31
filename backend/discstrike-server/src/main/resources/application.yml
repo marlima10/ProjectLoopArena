@@ -1,6 +1,12 @@
 spring:
   application:
     name: discstrike-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/discstrike}
+    username: ${DB_USER:discstrike}
+    password: ${DB_PASSWORD:}
+  flyway:
+    validate-migration-naming: true
   mvc:
     problemdetails:
       enabled: true

@@ -4,7 +4,7 @@
 
 DiscStrike é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, mas o servidor ainda não usa esses dois serviços. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, mas o servidor só usa o banco para criar as tabelas. O frontend Angular tem só a página inicial. A autenticação e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
 
 ## Documentos
 
@@ -38,8 +38,8 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
-| Servidor (`backend/discstrike-server`) | Base mínima criada, sem API de jogo |
-| Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak; os dois últimos ainda não são usados pelo servidor |
+| Servidor (`backend/discstrike-server`) | Base mínima e tabelas do banco (Flyway), sem API de jogo |
+| Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak; o Keycloak ainda não é usado pelo servidor |
 | Frontend Angular (`frontend`) | Base criada, só com a página inicial |
 | Autenticação, API de jogo e tempo real | Não iniciados |
 
@@ -47,11 +47,11 @@ O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platf
 
 ## Próxima ação
 
-Criar as tabelas do banco com Flyway e os testes em PostgreSQL real (tarefa 3.1).
+Integrar o login com o Keycloak, a sessão e o perfil do jogador (tarefa 3.2).
 
 ## Build e testes do backend
 
-Pré-requisito: **JDK 25 LTS**, com `JAVA_HOME` apontando para ele. O Maven Wrapper baixa o Maven 3.9.16.
+Pré-requisitos: **JDK 25 LTS**, com `JAVA_HOME` apontando para ele, e **Docker Desktop aberto**, porque o `verify` testa o banco em um PostgreSQL temporário. Para rodar só os testes que não precisam do Docker, use `test` no lugar de `verify`. O Maven Wrapper baixa o Maven 3.9.16.
 
 ```powershell
 cd backend
@@ -61,13 +61,14 @@ $env:JAVA_HOME = "C:\caminho\do\jdk-25"
 
 Nos demais ambientes, use `./mvnw verify`. O relatório de cobertura de cada módulo fica em `target/site/jacoco/index.html`.
 
-Para executar o servidor depois do build, ainda na pasta `backend`:
+Para executar o servidor depois do build, ainda na pasta `backend`, com o PostgreSQL do Compose em execução e a senha `DB_PASSWORD` do `.env`:
 
 ```powershell
+$env:DB_PASSWORD = "senha-do-env"
 & "$env:JAVA_HOME\bin\java.exe" -jar discstrike-server\target\discstrike-server-0.1.0-SNAPSHOT.jar
 ```
 
-A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar.
+A checagem de saúde responde em <http://127.0.0.1:8080/actuator/health>. O servidor só aceita conexões da própria máquina por padrão; use `SERVER_ADDRESS` e `SERVER_PORT` para mudar. As tabelas são criadas ou atualizadas quando ele inicia; `DB_URL` e `DB_USER` apontam para outro banco.
 
 O `verify` também falha se o compilador emitir avisos ou se o código violar as regras de arquitetura (ArchUnit).
 

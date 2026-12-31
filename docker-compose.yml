@@ -26,6 +26,10 @@ services:
   server:
     image: discstrike-server:${IMAGE_TAG:-local}
     build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/discstrike
+      DB_USER: discstrike
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
     networks: [app, data]
     depends_on:
       postgres:

@@ -4,7 +4,7 @@ Este guia cria a imagem do servidor DiscStrike e a executa na sua máquina. A im
 
 Para subir o ambiente completo, com a interface, use o `docker compose` descrito no [README](../README.md#ambiente-local-com-docker).
 
-**O que dá para testar hoje:** o servidor ainda é mínimo e só responde à checagem de saúde. Ele não usa banco nem login, então não é preciso subir o PostgreSQL ou o Keycloak.
+**O que dá para testar hoje:** o servidor ainda é mínimo e só responde à checagem de saúde. Ele precisa de um PostgreSQL para criar as tabelas; o script sobe um temporário, separado do ambiente local e apagado no `down`. O Keycloak ainda não é usado.
 
 ## Antes de começar
 
@@ -38,7 +38,7 @@ A primeira vez demora mais, porque baixa o Java e as bibliotecas. As próximas r
 | `build` | Só cria a imagem |
 | `logs` | Acompanha os logs; `Ctrl+C` para sair |
 | `status` | Mostra o estado do contêiner |
-| `down` | Para e remove o contêiner; a imagem fica |
+| `down` | Para e remove o servidor e o banco temporário; a imagem fica |
 
 Depois de mudar o código, rode `up` de novo: ele recria a imagem e substitui o contêiner.
 
