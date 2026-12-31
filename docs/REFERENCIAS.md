@@ -1,10 +1,10 @@
 # Referências
 
-## Materiais de referência do Loop Arena (publicados como DiscStrike)
+## Materiais de referência do Loop Arena
 
 - Regulamento DiscStrike v1.0 — 30/12/2026, documento preliminar.
 - Manual de Identidade Visual DiscStrike v1.0 — 30/12/2026.
-- DiscStrike.html — simulador 0.3 (JavaScript, Canvas, física aproximada).
+- [Simulador 0.3](../moledodejogo.html) — JavaScript, Canvas e física aproximada.
 - Anteprojeto da mesa DS-M01 v0.1 — cotas, HPL, alvos.
 - Anteprojeto do disco Loop DS-L01 v0.1 — massa, geometria e base.
 
