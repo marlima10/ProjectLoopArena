@@ -25,13 +25,13 @@
 - [x] 3.2 Integrar Spring Security OIDC/BFF, sessão, CSRF e perfil autorizado; testes de acesso.
 - [x] 3.3 Implementar lobby/sala pública e privada, convite opaco, capacidade 2, prontidão e owner.
 - [x] 3.4 Implementar início da partida, sorteio persistido e checkpoint inicial.
-- [ ] 3.5 Documentar rotas e garantir autorização por recurso, testes de concorrência de entrada.
+- [x] 3.5 Documentar rotas e garantir autorização por recurso, testes de concorrência de entrada.
 
 ## 4. Comandos e persistência
 
 - [x] 4.1 Implementar coordenador serial, agregado/versionamento, deadline UTC e scheduler.
 - [x] 4.2 Implementar POST shots validado, commandId + hash e retorno 202 durável; testar retries/corridas.
-- [ ] 4.3 Runner de ticks fora de transação e checkpoint/score/turno em commit de liquidação; persistir lançamento anulado (ADR 019).
+- [x] 4.3 Runner de ticks fora de transação e checkpoint/score/turno em commit de liquidação; persistir lançamento anulado (ADR 019).
 - [ ] 4.4 Implementar timeout, intervalo de 60 s com prontidão dos dois jogadores, resultado, desistência, desconexão e novo prazo após lançamento anulado (ADRs 015, 016 e 019).
 - [ ] 4.5 Implementar GET snapshot, shot, eventos e histórico; recuperação após falha.
 - [ ] 4.6 Validar contratos, códigos de erro, transações, restart e cobertura.

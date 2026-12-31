@@ -16,7 +16,7 @@
 | Bean Validation | BOM Boot | Validação de DTOs |
 | PostgreSQL | 18.7 (linha 18.x, patch fixado) | Dados persistentes |
 | Flyway | BOM Boot + suporte PostgreSQL, conforme matriz | Migrações |
-| Springdoc OpenAPI | 3.2.x compatível com 4.2.x; 3.2.1 ponto de partida | Swagger/OpenAPI |
+| Springdoc OpenAPI | 3.2.1, só nos testes | Gera e confere `docs/openapi.json`; não vai para produção |
 | Actuator / Micrometer | BOM Boot | Saúde e métricas |
 | Jackson | BOM Boot 4; não forçar versões antigas | JSON |
 | Keycloak | 26.8.4, fixado no Compose | IdP OIDC em desenvolvimento/self-host |

@@ -26,6 +26,7 @@
         <java.version>25</java.version>
         <archunit.version>1.5.1</archunit.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <coverage.line.minimum>0.80</coverage.line.minimum>
     </properties>
 
@@ -40,6 +41,11 @@
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit6</artifactId>
                 <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -1,0 +1,1063 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "Regras, exemplos e códigos de erro em docs/API_REST.md.",
+    "title" : "Loop Arena API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/v1/auth/csrf" : {
+      "get" : {
+        "operationId" : "auth.csrf",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CsrfResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "auth" ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "operationId" : "auth.logout",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "auth" ]
+      }
+    },
+    "/api/v1/auth/me" : {
+      "get" : {
+        "operationId" : "auth.me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentUser"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "auth" ]
+      }
+    },
+    "/api/v1/matches/{matchId}/shots" : {
+      "post" : {
+        "operationId" : "shot.launch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShotRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShotAccepted"
+                }
+              }
+            },
+            "description" : "Comando aceito anteriormente. Retorna o mesmo lançamento e o estado atual."
+          },
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShotAccepted"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "shot" ]
+      }
+    },
+    "/api/v1/players/me" : {
+      "get" : {
+        "operationId" : "player.me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlayerProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "player" ]
+      },
+      "patch" : {
+        "operationId" : "player.updateMe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlayerProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "player" ]
+      }
+    },
+    "/api/v1/players/{playerId}" : {
+      "get" : {
+        "operationId" : "player.profile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "playerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlayerProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "player" ]
+      }
+    },
+    "/api/v1/rooms" : {
+      "get" : {
+        "operationId" : "room.list",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 1000,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomList"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      },
+      "post" : {
+        "operationId" : "room.create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRoomRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      }
+    },
+    "/api/v1/rooms/{roomId}" : {
+      "get" : {
+        "operationId" : "room.get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "roomId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      }
+    },
+    "/api/v1/rooms/{roomId}/invite" : {
+      "post" : {
+        "operationId" : "room.renewInvite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "roomId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      }
+    },
+    "/api/v1/rooms/{roomId}/join" : {
+      "post" : {
+        "operationId" : "room.join",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "roomId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JoinRoomRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      }
+    },
+    "/api/v1/rooms/{roomId}/members/me" : {
+      "delete" : {
+        "operationId" : "room.leave",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "roomId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      }
+    },
+    "/api/v1/rooms/{roomId}/ready" : {
+      "put" : {
+        "operationId" : "room.setReady",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "roomId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReadyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoomDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "room" ]
+      }
+    },
+    "/api/v1/rooms/{roomId}/start" : {
+      "post" : {
+        "operationId" : "match.start",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "roomId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchSnapshot"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "tags" : [ "match" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "CreateRoomRequest" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "SINGLE" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "PUBLIC", "PRIVATE" ]
+          }
+        },
+        "required" : [ "mode", "visibility" ]
+      },
+      "CsrfResponse" : {
+        "type" : "object",
+        "properties" : {
+          "headerName" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CurrentUser" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "playerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "Disc" : {
+        "type" : "object",
+        "properties" : {
+          "angleDeg" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "spinDegPerSec" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "team" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          },
+          "vxMmPerSec" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "vyMmPerSec" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "xMm" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "yMm" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "JoinRoomRequest" : {
+        "type" : "object",
+        "properties" : {
+          "inviteCode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MatchSnapshot" : {
+        "type" : "object",
+        "properties" : {
+          "deadlineAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "discs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Disc"
+            }
+          },
+          "frameSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastEventSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "phase" : {
+            "type" : "string",
+            "enum" : [ "AIMING", "SIMULATING", "ROUND_INTERVAL", "FINISHED", "ABANDONED" ]
+          },
+          "physicsVersion" : {
+            "type" : "string"
+          },
+          "players" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Player"
+            }
+          },
+          "redSide" : {
+            "type" : "string",
+            "enum" : [ "LEFT", "RIGHT" ]
+          },
+          "roundNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundWins" : {
+            "$ref" : "#/components/schemas/Tally"
+          },
+          "rulesetVersion" : {
+            "type" : "string"
+          },
+          "score" : {
+            "$ref" : "#/components/schemas/Tally"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "shotId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shotLimitPerTeam" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shotsUsed" : {
+            "$ref" : "#/components/schemas/Tally"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "turnTeam" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          }
+        }
+      },
+      "Member" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "playerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ready" : {
+            "type" : "boolean"
+          },
+          "seat" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Player" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "playerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "team" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          }
+        }
+      },
+      "PlayerProfile" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "Position" : {
+        "type" : "object",
+        "properties" : {
+          "xMm" : {
+            "type" : "number"
+          },
+          "yMm" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "xMm", "yMm" ]
+      },
+      "Problem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "status", "title", "type" ]
+      },
+      "ReadyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ready" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "ready" ]
+      },
+      "RoomDetail" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "inviteCode" : {
+            "type" : "string"
+          },
+          "inviteExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Member"
+            }
+          },
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "SINGLE" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ownerPlayerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "IN_MATCH", "CLOSED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "PUBLIC", "PRIVATE" ]
+          }
+        }
+      },
+      "RoomList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoomSummary"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RoomSummary" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "SINGLE" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ownerName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ShotAccepted" : {
+        "type" : "object",
+        "properties" : {
+          "commandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shotId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACCEPTED", "SETTLED", "VOIDED", "FAILED_RECOVERY" ]
+          }
+        }
+      },
+      "ShotRequest" : {
+        "type" : "object",
+        "properties" : {
+          "angleDeg" : {
+            "type" : "number"
+          },
+          "commandId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expectedStateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "position" : {
+            "$ref" : "#/components/schemas/Position"
+          },
+          "powerPct" : {
+            "type" : "number"
+          },
+          "spinDegPerSec" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "angleDeg", "commandId", "expectedStateVersion", "position", "powerPct", "spinDegPerSec" ]
+      },
+      "Tally" : {
+        "type" : "object",
+        "properties" : {
+          "BLUE" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "RED" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "UpdateProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "csrf" : {
+        "in" : "header",
+        "name" : "X-CSRF-TOKEN",
+        "type" : "apiKey"
+      },
+      "session" : {
+        "in" : "cookie",
+        "name" : "DISCSTRIKE_SESSION",
+        "type" : "apiKey"
+      }
+    }
+  }
+}

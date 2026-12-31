@@ -49,7 +49,7 @@ O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platf
 
 ## Próxima ação
 
-Documentar as rotas e revisar a autorização e a concorrência das salas (tarefa 3.5).
+Implementar os prazos oficiais, a prontidão no intervalo, a desistência e a desconexão (tarefa 4.4).
 
 ## Build e testes do backend
 
@@ -62,6 +62,8 @@ $env:JAVA_HOME = "C:\caminho\do\jdk-25"
 ```
 
 Nos demais ambientes, use `./mvnw verify`. O relatório de cobertura de cada módulo fica em `target/site/jacoco/index.html`.
+
+Quando uma rota muda, o teste `ApiContractIT` falha e grava o contrato novo em `backend/discstrike-server/target/openapi.json`. Revise a diferença e copie o arquivo para `docs/openapi.json`.
 
 Para executar o servidor depois do build, ainda na pasta `backend`, com o PostgreSQL e o Keycloak do Compose em execução e os valores do `.env`:
 
