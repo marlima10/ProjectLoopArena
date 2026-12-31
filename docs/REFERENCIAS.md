@@ -1,6 +1,6 @@
 # Referências
 
-## Materiais DiscStrike (autoria do projeto)
+## Materiais de referência do Loop Arena (publicados como DiscStrike)
 
 - Regulamento DiscStrike v1.0 — 30/12/2026, documento preliminar.
 - Manual de Identidade Visual DiscStrike v1.0 — 30/12/2026.

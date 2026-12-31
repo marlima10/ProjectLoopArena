@@ -1,4 +1,4 @@
-# Arquitetura — DiscStrike Online
+# Arquitetura — Loop Arena
 
 **Status:** proposta v0.1 · 30/12/2026. Consulte [decisões](DECISOES.md).
 
