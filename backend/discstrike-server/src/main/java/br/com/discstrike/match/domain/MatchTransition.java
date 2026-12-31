@@ -1,5 +1,6 @@
 package br.com.discstrike.match.domain;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -8,10 +9,11 @@ import java.util.Objects;
  *
  * @param events in order; the last one has the sequence {@link Match#lastEventSeq()}
  */
-public record MatchTransition(Match match, List<MatchEvent> events) {
+public record MatchTransition(Match match, List<MatchEvent> events, Instant occurredAt) {
 
     public MatchTransition {
         Objects.requireNonNull(match, "match");
+        Objects.requireNonNull(occurredAt, "occurredAt");
         events = List.copyOf(events);
     }
 

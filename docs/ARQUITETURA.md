@@ -82,6 +82,13 @@ A ordem dos callbacks REST e WS pode variar no cliente. O comando é durável an
 - Em restart após comando aceito mas antes de liquidação, recuperar último checkpoint, comando e configuração/versionamento da engine; reproduzir ou colocar partida em recuperação manual se versão não compatível. Sem duplicação de disco.
 - Limitador de sessões e fila de simulações com capacidade configurável; recusar novas mesas de forma controlada se saturado. Medir taxa de ticks, CPU, latência, backlog, sessões e reconexões.
 
+### Coordenador e prazos
+
+- `MatchCoordinator` é o único caminho para mudar uma partida em andamento. Ele espera a vez da partida, abre uma transação curta, lê o estado atual, aplica a decisão recebida e grava. A vez só passa adiante depois do commit; por isso ele recusa ser chamado dentro de outra transação. Partidas diferentes não esperam umas pelas outras.
+- A gravação exige que a versão no banco seja a que foi lida. O coordenador também recusa uma transição de outra partida ou que não seja a próxima versão. Se outro processo mudou a partida, nada é gravado e o chamador recebe `StaleMatchStateException`.
+- O prazo oficial é o `deadline_at` da partida, em UTC. `MatchDeadlines` procura no banco os prazos vencidos e os entrega ao coordenador, que confere de novo fase, versão e prazo. Sinal repetido ou atrasado não tem efeito, e um reinício não perde prazos. Cada busca examina até 100 partidas e continua de onde a anterior parou, por prazo e ID; no fim, recomeça. Assim, partidas presas ou com falha não escondem as seguintes. O intervalo de busca, `discstrike.match.deadline-scheduler.interval` (250 ms), atrasa só a reação, nunca o prazo.
+- A busca está **desligada** (`discstrike.match.deadline-scheduler.enabled: false`). A tarefa 4.4 deve fornecer o `DeadlineExpiration`, que decide o efeito do prazo vencido, e então ligá-la. Ligar sem ele impede o servidor de iniciar.
+
 ## Sincronização online
 
 A API REST é usada para comandos duráveis e recuperação; STOMP para notificações e frames. O cliente recebe snapshots absolutos (não somente deltas) com posições, velocidades, ângulo e estado; interpola com pequeno buffer. Frames podem ser descartados se antigos; eventos de transição exigem reconciliação por versão. A falha WS não desfaz lance aceito; reconectar, assinar e requisitar o estado oficial. Contratos em [WEBSOCKET.md](WEBSOCKET.md) e [API_REST.md](API_REST.md).

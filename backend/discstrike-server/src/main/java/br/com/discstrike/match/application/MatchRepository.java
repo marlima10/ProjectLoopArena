@@ -1,9 +1,31 @@
 package br.com.discstrike.match.application;
 
+import br.com.discstrike.match.domain.Match;
+import br.com.discstrike.match.domain.MatchDeadline;
 import br.com.discstrike.match.domain.MatchTransition;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 public interface MatchRepository {
 
     /** Stores the new match with its players, first round, initial checkpoint and events. */
     void create(MatchTransition started);
+
+    Optional<Match> findById(UUID id);
+
+    /**
+     * One page of the deadlines that are over, oldest first and then by match.
+     *
+     * @param after last deadline of the previous page; empty for the first page
+     */
+    List<MatchDeadline> findDue(Instant now, Optional<MatchDeadline> after, int limit);
+
+    /**
+     * Stores the match, its checkpoint and its events. Round and shot rows belong to who makes the transition.
+     *
+     * @throws StaleMatchStateException if the stored match is not in the version right before this one
+     */
+    void save(MatchTransition transition);
 }

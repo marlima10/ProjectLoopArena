@@ -74,6 +74,10 @@ AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, se
 
 `MatchStartIT` confere, com o PostgreSQL real, quem pode iniciar, os dados gravados, a ordem dos eventos e a leitura do checkpoint, inclusive com discos e durante uma simulação. Seis pedidos simultâneos criam uma só partida, e uma falha na gravação deixa a sala aberta.
 
+### Coordenação e prazos
+
+`MatchCoordinatorIT` confere, com o PostgreSQL real, que mudanças simultâneas de uma partida são aplicadas uma por vez, que outra partida não espera, que uma versão obsoleta ou uma falha não grava nada e que sinais simultâneos do mesmo prazo têm um só efeito. `MatchDeadlinesTest` e `MatchTest` usam relógio fixo para a fronteira do prazo, sinais repetidos ou atrasados, novas tentativas e lotes presos ou com falha que não impedem os seguintes. O consumo da tentativa no timeout (RULE-08) depende da tarefa 4.4.
+
 ### Lint
 
 No backend, os avisos do compilador (`-Xlint:all`, menos `processing`) quebram o build; não há ferramenta de estilo separada. No frontend, `npm run lint` usa ESLint com regras estritas de TypeScript, Angular e acessibilidade, e `npm run format:check` usa Prettier. O Frontend CI também roda `npm audit` e falha com vulnerabilidades altas ou críticas. A análise de dependências do backend ainda não foi configurada.

@@ -29,7 +29,7 @@
 
 ## 4. Comandos e persistência
 
-- [ ] 4.1 Implementar coordenador serial, agregado/versionamento, deadline UTC e scheduler.
+- [x] 4.1 Implementar coordenador serial, agregado/versionamento, deadline UTC e scheduler.
 - [ ] 4.2 Implementar POST shots validado, commandId + hash e retorno 202 durável; testar retries/corridas.
 - [ ] 4.3 Runner de ticks fora de transação e checkpoint/score/turno em commit de liquidação; persistir lançamento anulado (ADR 019).
 - [ ] 4.4 Implementar timeout, intervalo de 60 s com prontidão dos dois jogadores, resultado, desistência, desconexão e novo prazo após lançamento anulado (ADRs 015, 016 e 019).

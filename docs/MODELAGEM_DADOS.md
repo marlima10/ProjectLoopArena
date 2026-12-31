@@ -79,6 +79,8 @@ O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogador
 
 No início de toda partida e transição de rodada, criar checkpoint estável, inclusive quando não houve lançamento. Timeouts também são comandos/eventos duráveis, sem posição/velocidade. Não usar representação financeira ou pontos do frontend.
 
+Cada transição oficial grava um checkpoint com a mesma `state_version` da partida, e é dele que o estado é lido. Durante uma simulação, ele guarda os discos parados e o disco lançado na posição inicial, nunca um quadro intermediário.
+
 ## Evolução após MVP
 
 `rating` (player_id, queue, rating, version), `rating_change` (match_id,player_id unique; rating_before/after), `tournament`, `tournament_entry`, `tournament_match`, `cosmetic`, `player_inventory`, `friendship`. Aplicar classificação apenas uma vez por partida concluída segundo política aprovada; não implementar essas tabelas agora.

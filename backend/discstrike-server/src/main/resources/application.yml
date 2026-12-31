@@ -43,6 +43,11 @@ discstrike:
     client-id: ${OIDC_CLIENT_ID:discstrike-server}
     client-secret: ${OIDC_CLIENT_SECRET:}
     app-base-url: ${APP_BASE_URL:http://localhost:8080}
+  match:
+    deadline-scheduler:
+      # Stays off until task 4.4 decides what an expired deadline does.
+      enabled: false
+      interval: 250ms
 
 management:
   endpoints:

@@ -1,5 +1,6 @@
 package br.com.discstrike.match.domain;
 
+import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.match.RoundState;
 import br.com.discstrike.engine.model.Team;
@@ -9,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -17,7 +19,7 @@ import java.util.UUID;
  * @param starter team drawn to start the first round
  * @param stateVersion grows with every official change
  * @param lastEventSeq sequence of the latest durable event
- * @param deadlineAt present while someone has to act
+ * @param deadlineAt present while someone has to act, which are the {@link #TIMED_PHASES}
  */
 public record Match(
         UUID id,
@@ -33,6 +35,7 @@ public record Match(
         Instant startedAt) {
 
     public static final Duration TURN_TIME = Duration.ofSeconds(45);
+    public static final Set<MatchPhase> TIMED_PHASES = Set.of(MatchPhase.AIMING, MatchPhase.ROUND_INTERVAL);
 
     public Match {
         Objects.requireNonNull(id, "id");
@@ -49,6 +52,9 @@ public record Match(
                 || players.stream().map(MatchPlayer::playerId).distinct().count() != players.size()) {
             throw new IllegalArgumentException("A match needs one different player per team");
         }
+        if (deadlineAt.isPresent() != TIMED_PHASES.contains(state.phase())) {
+            throw new IllegalArgumentException("Phase " + state.phase() + " does not match deadline " + deadlineAt);
+        }
     }
 
     /** @param initial first state given by the engine for the drawn team */
@@ -62,10 +68,28 @@ public record Match(
         return new MatchTransition(match, List.of(
                 new MatchEvent.MatchStarted(match),
                 new MatchEvent.RoundStarted(round.number(), round.redSide(), round.starter()),
-                new MatchEvent.TurnStarted(round.turn(), match.playerOf(round.turn()), deadline, round.shotLimit())));
+                new MatchEvent.TurnStarted(round.turn(), match.playerOf(round.turn()), deadline, round.shotLimit())),
+                now);
     }
 
-    private UUID playerOf(Team team) {
+    /** Next official state: one version ahead, with its events numbered after the latest one. */
+    public MatchTransition advance(
+            MatchState next, Optional<Instant> nextDeadline, List<MatchEvent> events, Instant now) {
+        Match advanced = new Match(id, roomId, rulesetVersion, physics, players, starter, next, stateVersion + 1,
+                lastEventSeq + events.size(), nextDeadline, startedAt);
+        return new MatchTransition(advanced, events, now);
+    }
+
+    public Optional<MatchDeadline> deadline() {
+        return deadlineAt.map(instant -> new MatchDeadline(id, state.phase(), stateVersion, instant));
+    }
+
+    /** Whether this deadline is still the current one and is over. The deadline itself is already too late. */
+    public boolean isExpired(MatchDeadline deadline, Instant now) {
+        return deadline().filter(deadline::equals).isPresent() && !now.isBefore(deadline.at());
+    }
+
+    public UUID playerOf(Team team) {
         return players.stream().filter(player -> player.team() == team).findFirst().orElseThrow().playerId();
     }
 }
