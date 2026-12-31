@@ -1,6 +1,6 @@
 ## Why
 
-O Loop Arena tem como referência o simulador HTML local DiscStrike 0.3. Para permitir jogar com outro usuário online, precisamos de backend autoritativo, salas, segurança, estado persistente e sincronização em tempo real, sem reescrever o jogo como aplicativo administrativo nem assumir que a física HTML seja validada fisicamente.
+O Loop Arena tem como referência o [simulador HTML 0.3](../../../moledodejogo.html). Para permitir jogar com outro usuário online, precisamos de backend autoritativo, salas, segurança, estado persistente e sincronização em tempo real, sem reescrever o jogo como aplicativo administrativo nem assumir que a física HTML seja validada fisicamente.
 
 ## What Changes
 
