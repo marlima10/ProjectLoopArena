@@ -1,8 +1,8 @@
-# AGENTS.md — DiscStrike Online
+# AGENTS.md — Loop Arena
 
 ## Contexto e objetivo
 
-Este repositório contém o projeto original de jogo DiscStrike. O produto online deve preservar sua identidade, regras e equipamentos descritos em `docs/REGRAS_JOGO.md` e nas referências técnicas. O simulador HTML 0.3 é uma referência de comportamento, não um backend pronto.
+Este repositório contém o projeto original de jogo Loop Arena. O produto online deve preservar sua identidade, regras e equipamentos descritos em `docs/REGRAS_JOGO.md` e nas referências técnicas. O simulador HTML 0.3 é uma referência de comportamento, não um backend pronto.
 
 ## Instruções obrigatórias para agentes de desenvolvimento
 

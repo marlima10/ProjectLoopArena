@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
   template: `
     <section class="panel">
       <h1>Página não encontrada</h1>
-      <p>O endereço que você abriu não existe no DiscStrike.</p>
+      <p>O endereço que você abriu não existe no Loop Arena.</p>
       <a routerLink="/">Voltar para a página inicial</a>
     </section>
   `,

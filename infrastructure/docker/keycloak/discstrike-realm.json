@@ -1,6 +1,6 @@
 {
   "realm": "discstrike",
-  "displayName": "DiscStrike",
+  "displayName": "Loop Arena",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": true,
@@ -12,7 +12,7 @@
   "clients": [
     {
       "clientId": "discstrike-server",
-      "name": "DiscStrike",
+      "name": "Loop Arena",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
