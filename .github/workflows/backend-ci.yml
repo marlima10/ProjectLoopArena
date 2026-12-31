@@ -31,12 +31,12 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '25.0.5.1'
+          java-version: '25.0.5.1+2'
           # No remote cache: the runner keeps its own local Maven repository.
 
       - name: Verify
         shell: cmd
-        run: mvnw.cmd -B -ntp verify
+        run: call .\mvnw.cmd -B -ntp verify
 
       - name: Upload test and coverage reports
         if: ${{ !cancelled() }}
