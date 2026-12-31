@@ -62,7 +62,7 @@ get() {
 check_frontend() {
     local page script
     page="$(get /)" || fail "a página inicial não abriu."
-    [[ "$page" == *"<app-root>"* ]] || fail "a página inicial não é a do DiscStrike."
+    [[ "$page" == *"<app-root>"* ]] || fail "a página inicial não é a do Loop Arena."
     script="$(grep -oE 'main-[A-Z0-9]+\.js' <<<"$page" | head -n 1)" || fail "a página não carrega o código do Angular."
     get "/$script" >/dev/null || fail "o arquivo $script não abriu."
     [[ "$(get /uma/rota/do/angular)" == "$page" ]] || fail "uma rota do Angular não abre diretamente."

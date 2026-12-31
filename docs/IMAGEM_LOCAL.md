@@ -1,6 +1,6 @@
 # Imagem local do servidor no Docker Desktop
 
-Este guia cria a imagem do servidor DiscStrike e a executa na sua máquina. A imagem serve para teste local e não é publicada em nenhum lugar.
+Este guia cria a imagem do servidor do Loop Arena e a executa na sua máquina. A imagem serve para teste local e não é publicada em nenhum lugar.
 
 Para subir o ambiente completo, com a interface, use o `docker compose` descrito no [README](../README.md#ambiente-local-com-docker).
 

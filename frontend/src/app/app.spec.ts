@@ -33,15 +33,15 @@ describe('App', () => {
   it('shows the home page and says online play is not available yet', async () => {
     await open('/');
 
-    expect(document.title).toBe('DiscStrike Online');
-    expect(element('main h1').textContent).toBe('DiscStrike Online');
+    expect(document.title).toBe('Loop Arena');
+    expect(element('main h1').textContent).toBe('Loop Arena');
     expect(element('main').textContent).toContain('Ainda não é possível jogar online');
   });
 
   it('shows the not-found page for an unknown address', async () => {
     await open('/sala/inexistente');
 
-    expect(document.title).toBe('Página não encontrada · DiscStrike Online');
+    expect(document.title).toBe('Página não encontrada · Loop Arena');
     expect(element('main h1').textContent).toBe('Página não encontrada');
   });
 
@@ -52,13 +52,13 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(TestBed.inject(Location).path()).toBe('');
-    expect(element('main h1').textContent).toBe('DiscStrike Online');
+    expect(element('main h1').textContent).toBe('Loop Arena');
   });
 
   it('names the brand link for screen readers', async () => {
     await open('/');
 
-    expect(element('header a').getAttribute('aria-label')).toBe('DiscStrike, página inicial');
+    expect(element('header a').getAttribute('aria-label')).toBe('Loop Arena, página inicial');
     expect(element('header img').getAttribute('alt')).toBe('');
   });
 

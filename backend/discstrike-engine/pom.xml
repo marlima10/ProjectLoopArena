@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>discstrike-engine</artifactId>
-    <name>DiscStrike Engine</name>
+    <name>Loop Arena Engine</name>
 
     <properties>
         <coverage.line.minimum>0.90</coverage.line.minimum>

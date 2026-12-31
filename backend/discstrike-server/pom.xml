@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>discstrike-server</artifactId>
-    <name>DiscStrike Server</name>
+    <name>Loop Arena Server</name>
 
     <dependencies>
         <dependency>

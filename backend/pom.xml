@@ -15,7 +15,7 @@
     <artifactId>discstrike-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>DiscStrike Online</name>
+    <name>Loop Arena</name>
 
     <modules>
         <module>discstrike-engine</module>
