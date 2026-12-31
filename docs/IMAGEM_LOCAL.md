@@ -4,7 +4,7 @@ Este guia cria a imagem do servidor do Loop Arena e a executa na sua máquina. A
 
 Para subir o ambiente completo, com a interface, use o `docker compose` descrito no [README](../README.md#ambiente-local-com-docker).
 
-**O que dá para testar hoje:** o servidor ainda é mínimo e só responde à checagem de saúde. Ele precisa de um PostgreSQL para criar as tabelas; o script sobe um temporário, separado do ambiente local e apagado no `down`. O Keycloak ainda não é usado.
+**O que dá para testar hoje:** a checagem de saúde. As demais rotas exigem login e respondem 401. O servidor precisa de um PostgreSQL para criar as tabelas; o script sobe um temporário, separado do ambiente local e apagado no `down`. O login não funciona neste modo, porque ele não sobe o Keycloak.
 
 ## Antes de começar
 

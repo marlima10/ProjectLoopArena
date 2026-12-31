@@ -30,6 +30,13 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/discstrike
       DB_USER: discstrike
       DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+      APP_BASE_URL: http://localhost:${WEB_PORT:-8088}
+      # The browser uses the published port; the server reaches Keycloak through the Docker network.
+      OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/discstrike
+      OIDC_BACKCHANNEL_URI: http://keycloak:8080/realms/discstrike
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?defina OIDC_CLIENT_SECRET no arquivo .env}
+      # This environment has no HTTPS.
+      SESSION_COOKIE_SECURE: "false"
     networks: [app, data]
     depends_on:
       postgres:

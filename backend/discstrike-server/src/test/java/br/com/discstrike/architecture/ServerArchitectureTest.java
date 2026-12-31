@@ -18,7 +18,7 @@ class ServerArchitectureTest {
     static final ArchRule domainHasNoFrameworks = noClasses()
             .that().resideInAPackage("br.com.discstrike.*.domain..")
             .should().dependOnClassesThat().resideOutsideOfPackages(
-                    "br.com.discstrike..", "java.lang..", "java.util..", "java.time..", "java.math..")
+                    "br.com.discstrike..", "java.lang..", "java.util..", "java.time..", "java.math..", "java.text..")
             .allowEmptyShould(true);
 
     @ArchTest
