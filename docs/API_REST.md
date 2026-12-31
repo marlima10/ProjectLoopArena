@@ -1,6 +1,6 @@
 # Contrato proposto — API REST v1
 
-Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms`, incluindo o início da partida; as demais são propostas.
+Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms`, incluindo o início da partida, e o aceite de lançamentos em `/matches/{matchId}/shots`. As demais rotas são propostas. Parâmetros e formatos exatos das rotas existentes estão em [openapi.json](openapi.json).
 
 ## Autenticação e CSRF
 
@@ -168,4 +168,4 @@ Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace
 
 ## Convenções operacionais
 
-Paginação padrão page=0, size=20, máximo 100; eventos por afterSeq/limit. Rate limits por usuário e por partida, restringir origem, body e frequência. Validar membership em toda chamada e não informar detalhes privados indevidos. OpenAPI via springdoc 3.2.x e validação de contrato no CI; documentação Swagger habilitada local/ambiente controlado, não expor mutações administrativas em produção. Evitar breaking change no v1; atualizar documentação e testes numa mesma tarefa.
+Paginação padrão page=0, size=20, máximo 100; eventos por afterSeq/limit. Rate limits por usuário e por partida, restringir origem, body e frequência. Validar membership em toda chamada e não informar detalhes privados indevidos. O contrato das rotas existentes fica em [openapi.json](openapi.json), gerado do código com springdoc 3.2.x; o CI falha se os dois divergirem. O servidor não publica o contrato. Evitar breaking change no v1; atualizar documentação e testes numa mesma tarefa.
