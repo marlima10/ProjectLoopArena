@@ -23,7 +23,8 @@ public interface MatchRepository {
     List<MatchDeadline> findDue(Instant now, Optional<MatchDeadline> after, int limit);
 
     /**
-     * Stores the match, its checkpoint and its events. Round and shot rows belong to who makes the transition.
+     * Stores the match, its checkpoint, its events and the score of the current round. New rounds and shots belong
+     * to who makes the transition.
      *
      * @throws StaleMatchStateException if the stored match is not in the version right before this one
      */

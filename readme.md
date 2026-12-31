@@ -40,16 +40,16 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
-| Servidor (`backend/discstrike-server`) | Tabelas do banco, login, sessão, perfil do jogador, salas, início da partida e aceite do lançamento; ainda sem simulação e resultado |
+| Servidor (`backend/discstrike-server`) | Tabelas do banco, login, sessão, perfil do jogador, salas, início da partida, aceite, simulação e resultado do lançamento; ainda sem prazos ativos e sem recuperação |
 | Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
 | Frontend Angular (`frontend`) | Base criada, só com a página inicial |
-| Simulação no servidor, telas do jogo e tempo real | Não iniciados |
+| Telas do jogo e tempo real | Não iniciados |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Implementar o coordenador da partida, com versão do estado e prazos (tarefa 4.1).
+Implementar os prazos oficiais, a prontidão no intervalo, a desistência e a desconexão (tarefa 4.4).
 
 ## Build e testes do backend
 

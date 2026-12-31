@@ -13,7 +13,6 @@ import jakarta.persistence.TypedQuery;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -37,7 +36,7 @@ class JpaMatchRepository implements MatchRepository {
         entities.persist(new MatchEntity(match, json.writeValueAsString(PhysicsDocument.of(match.physics()))));
         match.players().forEach(player -> entities.persist(new MatchPlayerEntity(match, player)));
         entities.persist(new RoundEntity(match.id(), match.state().round(), now));
-        persistCheckpointAndEvents(started);
+        persistCheckpointAndEvents(started, Optional.empty());
         entities.flush();
     }
 
@@ -78,7 +77,8 @@ class JpaMatchRepository implements MatchRepository {
         int updated = entities.createQuery("""
                         update MatchEntity m
                         set m.status = :phase, m.currentTeam = :turn, m.roundNo = :round, m.stateVersion = :version,
-                            m.eventSeq = :eventSeq, m.deadlineAt = :deadline
+                            m.eventSeq = :eventSeq, m.deadlineAt = :deadline, m.winnerTeam = :winner,
+                            m.endReason = :endReason, m.endedAt = :endedAt
                         where m.id = :id and m.stateVersion = :previousVersion""")
                 .setParameter("phase", match.state().phase())
                 .setParameter("turn", match.state().round().turn())
@@ -86,13 +86,17 @@ class JpaMatchRepository implements MatchRepository {
                 .setParameter("version", match.stateVersion())
                 .setParameter("eventSeq", match.lastEventSeq())
                 .setParameter("deadline", match.deadlineAt().orElse(null))
+                .setParameter("winner", match.state().winner().orElse(null))
+                .setParameter("endReason", match.state().endReason().orElse(null))
+                .setParameter("endedAt", match.state().endReason().isPresent() ? transition.occurredAt() : null)
                 .setParameter("id", match.id())
                 .setParameter("previousVersion", previousVersion)
                 .executeUpdate();
         if (updated == 0) {
             throw new StaleMatchStateException(match.id(), previousVersion);
         }
-        persistCheckpointAndEvents(transition);
+        currentRound(match).update(match.state(), transition.occurredAt());
+        persistCheckpointAndEvents(transition, lastSettledShot(transition));
         entities.flush();
     }
 
@@ -106,8 +110,31 @@ class JpaMatchRepository implements MatchRepository {
                 .toList();
     }
 
+    private RoundEntity currentRound(Match match) {
+        return entities.createQuery(
+                        "select r from RoundEntity r where r.matchId = :matchId and r.number = :number",
+                        RoundEntity.class)
+                .setParameter("matchId", match.id())
+                .setParameter("number", (short) match.state().round().number())
+                .getSingleResult();
+    }
+
+    /** The shot settled now or, if there is none, the one of the previous checkpoint. */
+    private Optional<UUID> lastSettledShot(MatchTransition transition) {
+        return transition.events().stream()
+                .filter(MatchEvent.ShotSettled.class::isInstance)
+                .map(event -> ((MatchEvent.ShotSettled) event).shotId())
+                .findFirst()
+                .or(() -> Optional.ofNullable(checkpointOf(
+                        transition.match().id(), transition.match().stateVersion() - 1).lastSettledShotId()));
+    }
+
     private MatchState stateOf(UUID matchId, long stateVersion) {
-        String checkpoint = entities.createQuery("""
+        return json.readValue(checkpointOf(matchId, stateVersion).state(), CheckpointDocument.class).state();
+    }
+
+    private MatchCheckpointEntity checkpointOf(UUID matchId, long stateVersion) {
+        return entities.createQuery("""
                         select c from MatchCheckpointEntity c
                         where c.matchId = :matchId and c.stateVersion = :stateVersion""", MatchCheckpointEntity.class)
                 .setParameter("matchId", matchId)
@@ -115,39 +142,20 @@ class JpaMatchRepository implements MatchRepository {
                 .getResultList().stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
-                        "Match " + matchId + " has no checkpoint for version " + stateVersion))
-                .state();
-        return json.readValue(checkpoint, CheckpointDocument.class).state();
+                        "Match " + matchId + " has no checkpoint for version " + stateVersion));
     }
 
-    private void persistCheckpointAndEvents(MatchTransition transition) {
+    private void persistCheckpointAndEvents(MatchTransition transition, Optional<UUID> lastSettledShot) {
         Match match = transition.match();
         Instant occurredAt = transition.occurredAt();
         entities.persist(new MatchCheckpointEntity(
-                match, json.writeValueAsString(CheckpointDocument.of(match.state())), occurredAt));
+                match, lastSettledShot.orElse(null), json.writeValueAsString(CheckpointDocument.of(match.state())),
+                occurredAt));
         long eventSeq = transition.firstEventSeq();
         for (MatchEvent event : transition.events()) {
+            MatchEventDocument document = MatchEventDocument.of(event);
             entities.persist(new MatchEventEntity(
-                    match, eventSeq++, type(event), json.writeValueAsString(payload(event)), occurredAt));
+                    match, eventSeq++, document.type(), json.writeValueAsString(document.payload()), occurredAt));
         }
-    }
-
-    private static String type(MatchEvent event) {
-        return switch (event) {
-            case MatchEvent.MatchStarted _ -> "MATCH_STARTED";
-            case MatchEvent.RoundStarted _ -> "ROUND_STARTED";
-            case MatchEvent.TurnStarted _ -> "TURN_STARTED";
-            case MatchEvent.ShotStarted _ -> "SHOT_STARTED";
-        };
-    }
-
-    private static Object payload(MatchEvent event) {
-        return switch (event) {
-            case MatchEvent.MatchStarted(Match initial) ->
-                    MatchSnapshot.of(initial, Map.of(), initial.startedAt());
-            case MatchEvent.RoundStarted round -> round;
-            case MatchEvent.TurnStarted turn -> turn;
-            case MatchEvent.ShotStarted shot -> shot;
-        };
     }
 }

@@ -29,7 +29,7 @@ record MatchSnapshot(
 
     record Tally(@JsonProperty("RED") int red, @JsonProperty("BLUE") int blue) {
 
-        private static Tally of(TeamTally tally) {
+        static Tally of(TeamTally tally) {
             return new Tally(tally.red(), tally.blue());
         }
     }
@@ -40,6 +40,10 @@ record MatchSnapshot(
     record Disc(
             UUID id, Team team, double xMm, double yMm, double vxMmPerSec, double vyMmPerSec, double angleDeg,
             double spinDegPerSec) {
+
+        static List<Disc> listOf(List<DiscState> discs) {
+            return discs.stream().map(Disc::of).toList();
+        }
 
         static Disc of(DiscState disc) {
             return new Disc(disc.id(), disc.team(), Units.cmToMm(disc.x()), Units.cmToMm(disc.y()),
@@ -57,6 +61,6 @@ record MatchSnapshot(
                 match.lastEventSeq(), null, null, match.state().phase(), round.number(), round.turn(),
                 round.redSide(), Tally.of(round.shotsUsed()), round.shotLimit(), Tally.of(round.score()),
                 Tally.of(match.state().roundWins()), serverTime, match.deadlineAt().orElse(null), players,
-                round.discs().stream().map(Disc::of).toList());
+                Disc.listOf(round.discs()));
     }
 }

@@ -15,8 +15,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
-/** Launch of a player, in the public units. Result and settlement time stay empty until the shot is settled. */
+/** Launch of a player, in the public units. The result exists only when the shot is settled, never when voided. */
 @Entity
 @Table(name = "shot")
 class ShotEntity {
@@ -57,8 +59,12 @@ class ShotEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ShotStatus status;
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String result;
     @Column(name = "accepted_at", nullable = false)
     private Instant acceptedAt;
+    @Column(name = "settled_at")
+    private Instant settledAt;
 
     protected ShotEntity() {
         // Required by JPA.
@@ -84,6 +90,16 @@ class ShotEntity {
         spinDegPerSec = request.spinDegPerSec();
         status = ShotStatus.ACCEPTED;
         acceptedAt = shot.acceptedAt();
+    }
+
+    /** @param resultJson null when the shot was voided */
+    void settle(ShotStatus finalStatus, String resultJson, Instant now) {
+        if (status != ShotStatus.ACCEPTED) {
+            throw new IllegalStateException("Shot " + id + " is already " + status);
+        }
+        status = finalStatus;
+        result = resultJson;
+        settledAt = now;
     }
 
     AcceptedCommand toCommand() {

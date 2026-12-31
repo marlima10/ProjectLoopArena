@@ -35,7 +35,7 @@ Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/
 - **Desconexão:** quem não voltar em 60 s perde por abandono. Se o adversário também estiver desconectado nesse momento, aguarda-se o prazo dele: se voltar, vence; se não, a partida termina abandonada sem vencedor.
 - **Falha física:** se os discos não estabilizarem em 30 s simulados (5.400 ticks), o lançamento é anulado, os discos voltam ao estado anterior e o mesmo jogador recebe a vez com novos 45 s, sem perder a tentativa. Se o novo lançamento da mesma tentativa também falhar, a partida termina sem vencedor, com o motivo `PHYSICS_FAILURE`. Tudo fica registrado.
 
-**Efeito no contrato (ADR 019):** estado `VOIDED` do lançamento e evento `SHOT_VOIDED`, derivação técnica a confirmar na implementação (tarefas 4.3 e 4.4).
+**Efeito no contrato (ADR 019):** estado `VOIDED` do lançamento e evento `SHOT_VOIDED`, implementados na tarefa 4.3 com o motivo `PHYSICS_FAILURE`. O formato está em [WEBSOCKET.md](WEBSOCKET.md).
 
 **Efeito no contrato:** antecipar o intervalo exige um comando de prontidão. O desenho `PUT /matches/{matchId}/round-ready` e o evento `ROUND_READY_CHANGED` são derivação técnica da ADR 015, a confirmar na implementação (tarefa 4.4).
 

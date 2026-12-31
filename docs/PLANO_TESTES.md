@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 282 testes, 225 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem 429 testes, 318 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -83,6 +83,10 @@ AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, se
 ### Lançamento
 
 `ShotApiIT` confere, pela API e com o PostgreSQL real, o aceite gravado antes da resposta, sessão, CSRF e participação, corpo malformado, limites, prazo exato, retry idêntico durante a simulação e depois dela, retry com outro corpo, corridas de comandos distintos e idênticos, mudança feita por outro processo e falhas na gravação sem sobras (API-01 a API-03). `MatchLaunchTest` cobre a ordem das validações e as fronteiras sem banco.
+
+### Liquidação
+
+`ShotRunnerIT` confere, com o PostgreSQL real, o fluxo automático do aceite ao resultado, a simulação fora da transação e da trava, resultados simultâneos, obsoletos, de lançamento já encerrado ou aceito em outra versão, falha na gravação sem sobras seguida de nova tentativa, a primeira e a segunda falha física (RULE-12), empate, fim de rodada e fim de partida. `MatchSettlementTest` cobre as mesmas transições, os prazos e os eventos sem banco. As falhas físicas usam um limite de ticks menor, congelado na partida de teste.
 
 ### Lint
 

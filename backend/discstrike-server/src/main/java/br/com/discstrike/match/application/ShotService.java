@@ -1,6 +1,5 @@
 package br.com.discstrike.match.application;
 
-import br.com.discstrike.engine.match.MatchEngine;
 import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.engine.rules.MatchRules;
 import br.com.discstrike.match.application.ShotRepository.AcceptedCommand;
@@ -27,19 +26,22 @@ public class ShotService {
 
     private final MatchCoordinator coordinator;
     private final ShotRepository shots;
+    private final ShotRunner runner;
     private final MatchRules rules;
     private final Clock clock;
 
-    public ShotService(MatchCoordinator coordinator, ShotRepository shots, MatchRules rules, Clock clock) {
+    public ShotService(
+            MatchCoordinator coordinator, ShotRepository shots, ShotRunner runner, MatchRules rules, Clock clock) {
         this.coordinator = coordinator;
         this.shots = shots;
+        this.runner = runner;
         this.rules = rules;
         this.clock = clock;
     }
 
     /**
      * Accepts a launch or finds the one already accepted for the same command. When it returns, the shot is
-     * committed; the simulation is not part of it.
+     * committed; its simulation only starts then and is not waited for.
      *
      * @throws MatchNotFoundException also when the player is not in the match, so that its existence is not revealed
      * @throws br.com.discstrike.match.domain.ShotRefusedException if the launch is refused; nothing is stored
@@ -47,7 +49,7 @@ public class ShotService {
     public ShotReceipt launch(UUID matchId, UUID playerId, LaunchRequest request) {
         String bodyHash = hash(request);
         AtomicReference<ShotReceipt> receipt = new AtomicReference<>();
-        coordinator.coordinate(matchId, match -> {
+        Optional<MatchTransition> started = coordinator.coordinate(matchId, match -> {
             Team team = match.teamOf(playerId).orElseThrow(() -> new MatchNotFoundException(matchId));
             Optional<AcceptedCommand> previous = shots.findCommand(matchId, playerId, request.commandId());
             if (previous.isPresent()) {
@@ -55,13 +57,14 @@ public class ShotService {
                 return Optional.empty();
             }
             AcceptedLaunch accepted = match.launch(
-                    request, team, UUID.randomUUID(), UUID.randomUUID(), engineOf(match), clock.instant());
+                    request, team, UUID.randomUUID(), UUID.randomUUID(), match.engine(rules), clock.instant());
             shots.accept(accepted.shot(), bodyHash);
             MatchTransition transition = accepted.transition();
             receipt.set(new ShotReceipt(
                     accepted.shot().id(), ShotStatus.ACCEPTED, transition.match().stateVersion(), false));
             return Optional.of(transition);
         });
+        started.ifPresent(transition -> runner.start(receipt.get().shotId(), transition.match()));
         return receipt.get();
     }
 
@@ -70,14 +73,6 @@ public class ShotService {
             throw match.refused(ShotRefusal.COMMAND_ID_CONFLICT);
         }
         return new ShotReceipt(previous.shotId(), previous.status(), match.stateVersion(), true);
-    }
-
-    private MatchEngine engineOf(Match match) {
-        if (!match.rulesetVersion().equals(rules.version())) {
-            throw new IllegalStateException(
-                    "Match %s needs the rules %s".formatted(match.id(), match.rulesetVersion()));
-        }
-        return new MatchEngine(match.physics(), rules);
     }
 
     /** Stored with the shot: changing this format makes repeated commands of matches in progress look different. */

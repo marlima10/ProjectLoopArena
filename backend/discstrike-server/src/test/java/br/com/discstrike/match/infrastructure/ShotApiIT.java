@@ -2,6 +2,10 @@ package br.com.discstrike.match.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -12,7 +16,6 @@ import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.model.DiscState;
 import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.engine.physics.PhysicsConfig;
-import br.com.discstrike.engine.physics.ShotSimulation;
 import br.com.discstrike.engine.rules.MatchRules;
 import br.com.discstrike.lobby.application.RoomService;
 import br.com.discstrike.lobby.domain.RoomName;
@@ -22,6 +25,7 @@ import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.MatchService;
 import br.com.discstrike.match.application.ShotReceipt;
 import br.com.discstrike.match.application.ShotRepository;
+import br.com.discstrike.match.application.ShotRunner;
 import br.com.discstrike.match.application.ShotService;
 import br.com.discstrike.match.domain.LaunchRequest;
 import br.com.discstrike.match.domain.Match;
@@ -61,13 +65,17 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Red always starts and plays on the left. No test transaction: what is read here was really committed. */
+/**
+ * Red always starts and plays on the left. Accepted shots stay in simulation until {@link #settle()}. No test transaction: what is read here was really
+ * committed.
+ */
 @ServerIntegrationTest
 class ShotApiIT {
 
@@ -99,6 +107,10 @@ class ShotApiIT {
     private JsonMapper json;
     @Autowired
     private JdbcTemplate jdbc;
+
+    /** Keeps the simulation from starting by itself, so the answers during it do not depend on timing. */
+    @MockitoBean
+    private ShotRunner runner;
 
     private final UUID command = UUID.randomUUID();
     private UUID red;
@@ -185,7 +197,8 @@ class ShotApiIT {
         assertThat(afterIt.text("status")).isEqualTo("SETTLED");
         assertThat(afterIt.body().get("stateVersion").asLong()).isEqualTo(2);
         assertThat(rows("shot")).isEqualTo(1);
-        assertThat(rows("match_event")).isEqualTo(4);
+        assertThat(rows("match_event")).isEqualTo(6);
+        verify(runner, times(1)).start(eq(UUID.fromString(shotId)), any());
     }
 
     @Test
@@ -426,17 +439,13 @@ class ShotApiIT {
         assertThat(matches.findById(match.id())).contains(match);
     }
 
-    /** What task 4.3 will do after the simulation, reduced to what a retry can see. */
+    /** Settles the shot in progress now, in this thread. */
     private MatchState settle() {
-        MatchState settled = coordinator.coordinate(match.id(), current -> {
-            ShotSimulation simulation = engine.simulate(current.state());
-            simulation.runToEnd();
-            jdbc.update("""
-                    update shot set status = 'SETTLED', settled_at = now(), result = '{}'
-                    where match_id = ? and status = 'ACCEPTED'""", match.id());
-            return Optional.of(current.advance(engine.settle(current.state(), simulation).state(),
-                    Optional.of(Instant.now().plusSeconds(45)), List.of(), Instant.now()));
-        }).orElseThrow().match().state();
+        UUID shotId = jdbc.queryForObject(
+                "select id from shot where match_id = ? and status = 'ACCEPTED'", UUID.class, match.id());
+        new ShotRunner(coordinator, shots, rules, Clock.systemUTC(), Runnable::run)
+                .start(shotId, matches.findById(match.id()).orElseThrow());
+        MatchState settled = matches.findById(match.id()).orElseThrow().state();
         assertThat(settled.phase()).isEqualTo(MatchPhase.AIMING);
         return settled;
     }
@@ -513,7 +522,7 @@ class ShotApiIT {
     }
 
     private ShotService shotsAt(Instant now) {
-        return new ShotService(coordinator, shots, rules, at(now));
+        return new ShotService(coordinator, shots, runner, rules, at(now));
     }
 
     private static Clock at(Instant now) {
