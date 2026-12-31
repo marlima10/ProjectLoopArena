@@ -1,5 +1,6 @@
 package br.com.discstrike.match.infrastructure;
 
+import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.match.RoundState;
 import br.com.discstrike.engine.model.Side;
 import br.com.discstrike.engine.model.Team;
@@ -12,10 +13,14 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A new round keeps the database defaults: in progress, no points, no tie-break and nobody ready for the next. */
+/** Score and situation of a round, for queries; the official state is in the checkpoint. */
 @Entity
 @Table(name = "round")
 class RoundEntity {
+
+    private static final String IN_PROGRESS = "IN_PROGRESS";
+    private static final String FINISHED = "FINISHED";
+    private static final String ABANDONED = "ABANDONED";
 
     @Id
     private UUID id;
@@ -29,10 +34,23 @@ class RoundEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "red_side", nullable = false)
     private Side redSide;
+    @Column(nullable = false)
+    private String status;
+    @Column(name = "red_score", nullable = false)
+    private short redScore;
+    @Column(name = "blue_score", nullable = false)
+    private short blueScore;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "winner_team")
+    private Team winnerTeam;
     @Column(name = "regular_limit", nullable = false)
     private short regularLimit;
+    @Column(name = "extra_pairs", nullable = false)
+    private short extraPairs;
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
+    @Column(name = "ended_at")
+    private Instant endedAt;
 
     protected RoundEntity() {
         // Required by JPA.
@@ -44,7 +62,31 @@ class RoundEntity {
         number = (short) round.number();
         starterTeam = round.starter();
         redSide = round.redSide();
+        status = IN_PROGRESS;
         regularLimit = (short) round.shotLimit();
         this.startedAt = startedAt;
+    }
+
+    /** Follows the match until the round ends; what comes later in the match does not change it. */
+    void update(MatchState match, Instant now) {
+        if (endedAt != null) {
+            return;
+        }
+        RoundState round = match.round();
+        redScore = (short) round.score().red();
+        blueScore = (short) round.score().blue();
+        extraPairs = (short) (round.shotLimit() - regularLimit);
+        switch (match.phase()) {
+            case AIMING, SIMULATING -> { /* still in progress */ }
+            case ROUND_INTERVAL, FINISHED -> {
+                status = FINISHED;
+                winnerTeam = round.score().leader().orElseThrow();
+                endedAt = now;
+            }
+            case ABANDONED -> {
+                status = ABANDONED;
+                endedAt = now;
+            }
+        }
     }
 }

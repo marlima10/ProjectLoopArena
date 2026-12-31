@@ -14,7 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Each test starts from a match in its first turn and is rolled back at the end. */
+/** Each test starts from a match in its first turn and is rolled back at the end. Other tests leave their matches. */
 @ServerIntegrationTest
 @Transactional
 class DatabaseSchemaIT {
@@ -70,9 +70,11 @@ class DatabaseSchemaIT {
     @Test
     void acceptsAWholeShotLifecycle() {
         assertThatCode(() -> execute(launch(40, 21, "RED", 1, 100, 1) + """
-                update match set status = 'SIMULATING', deadline_at = null, state_version = 1;
+                update match set status = 'SIMULATING', deadline_at = null, state_version = 1
+                    where id = uuid(20);
                 update shot set status = 'SETTLED', settled_at = now(), result = '{"score": 5}' where id = uuid(40);
-                update match set status = 'AIMING', current_team = 'BLUE', deadline_at = now(), state_version = 2;
+                update match set status = 'AIMING', current_team = 'BLUE', deadline_at = now(), state_version = 2
+                    where id = uuid(20);
                 insert into match_checkpoint (id, match_id, state_version, last_event_seq, last_settled_shot_id, state)
                     values (uuid(50), uuid(20), 2, 1, uuid(40), '{}');
                 insert into match_event (id, match_id, event_seq, state_version, event_type, payload)
@@ -144,7 +146,7 @@ class DatabaseSchemaIT {
         "physics_config = '[]'                                                                    | match_physics_config_check",
     })
     void refusesAnInconsistentMatch(String change, String constraint) {
-        assertRefused("update match set " + change, constraint);
+        assertRefused("update match set " + change + " where id = uuid(20)", constraint);
     }
 
     @ParameterizedTest
@@ -156,7 +158,8 @@ class DatabaseSchemaIT {
         "status = 'ABANDONED', end_reason = 'PHYSICS_FAILURE'",
     })
     void acceptsEveryDocumentedMatchEnding(String ending) {
-        assertThatCode(() -> execute("update match set deadline_at = null, ended_at = now(), " + ending))
+        assertThatCode(() -> execute("update match set deadline_at = null, ended_at = now(), " + ending
+                + " where id = uuid(20)"))
                 .doesNotThrowAnyException();
     }
 

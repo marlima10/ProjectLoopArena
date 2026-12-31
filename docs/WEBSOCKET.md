@@ -59,6 +59,27 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | PLAYER_DISCONNECTED / PLAYER_RECONNECTED | evento/status de presença | playerId público, graceDeadlineAt, conforme política |
 | MATCH_RECOVERING | status | motivo genérico e possibilidade de retry |
 
+### Eventos do fim de um lançamento
+
+Todos os eventos de um lançamento liquidado ou anulado têm a mesma `stateVersion` e saem nesta ordem:
+
+| Situação | Eventos |
+|---|---|
+| Próxima vez | SHOT_SETTLED, TURN_STARTED |
+| Empate no fim das tentativas | SHOT_SETTLED, TIE_BREAK_STARTED, TURN_STARTED |
+| Fim da rodada | SHOT_SETTLED, ROUND_FINISHED |
+| Fim da partida | SHOT_SETTLED, ROUND_FINISHED, MATCH_FINISHED |
+| Primeira falha física | SHOT_VOIDED, TURN_STARTED para o mesmo jogador |
+| Segunda falha seguida | SHOT_VOIDED, MATCH_FINISHED sem vencedor |
+
+Payloads:
+
+- SHOT_SETTLED: `shotId`, `discs` (já sem os removidos, no formato do snapshot), `score`, `removedDiscIds` e `metrics` com `distanceMm`, `bounces` e `hits` do disco lançado.
+- SHOT_VOIDED: `shotId`, `team`, `attempt`, `reason` (`PHYSICS_FAILURE`) e `discs`, a mesa como estava antes do lançamento.
+- TIE_BREAK_STARTED: `extraPair` (a partir de 1), `shotLimitPerTeam` e `starterTeam`.
+- ROUND_FINISHED: `winnerTeam`, `score`, `roundWins` e `intervalEndsAt`, nulo se a partida terminou.
+- MATCH_FINISHED: `winnerTeam` (nulo sem vencedor), `endReason` e `roundWins`.
+
 O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`eventSeq` 1), ROUND_STARTED (2) e TURN_STARTED (3). O snapshot de MATCH_STARTED já reflete os três. O nome do jogador não entra em evento gravado, porque pode mudar.
 
 A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST. Eventos de presença podem ser tratados como efêmeros se a política final não exigir persistência; não misturá-los com eventSeq durável sem registrar no banco.

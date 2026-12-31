@@ -5,11 +5,17 @@ import br.com.discstrike.engine.match.MatchEngine;
 import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.match.RoundState;
+import br.com.discstrike.engine.match.ShotOutcome;
+import br.com.discstrike.engine.model.DiscState;
 import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.engine.physics.PhysicsConfig;
+import br.com.discstrike.engine.physics.ShotMetrics;
+import br.com.discstrike.engine.physics.ShotSimulation;
 import br.com.discstrike.engine.rules.LaunchRejection;
+import br.com.discstrike.engine.rules.MatchRules;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,6 +44,7 @@ public record Match(
         Instant startedAt) {
 
     public static final Duration TURN_TIME = Duration.ofSeconds(45);
+    public static final Duration INTERVAL_TIME = Duration.ofSeconds(60);
     public static final Set<MatchPhase> TIMED_PHASES = Set.of(MatchPhase.AIMING, MatchPhase.ROUND_INTERVAL);
 
     public Match {
@@ -107,6 +114,52 @@ public record Match(
         return new AcceptedLaunch(shot, transition);
     }
 
+    /**
+     * Applies the finished simulation of the shot in progress. A shot that did not come to rest is voided, without a
+     * result (ADR 019).
+     *
+     * @param simulation created from this same state
+     */
+    public ShotSettlement settle(UUID shotId, ShotSimulation simulation, MatchRules rules, Instant now) {
+        RoundState round = state.round();
+        return switch (engine(rules).settle(state, simulation)) {
+            case ShotOutcome.Settled(MatchState next, List<UUID> removedDiscIds, ShotMetrics metrics) -> {
+                ShotResult result =
+                        new ShotResult(next.round().discs(), next.round().score(), removedDiscIds, metrics);
+                yield new ShotSettlement(shotId, Optional.of(result),
+                        follow(next, new MatchEvent.ShotSettled(shotId, result), rules, now));
+            }
+            case ShotOutcome.Voided(MatchState next) -> {
+                MatchEvent voided = new MatchEvent.ShotVoided(
+                        shotId, round.turn(), round.shotsUsed().of(round.turn()), next.round().discs());
+                yield new ShotSettlement(shotId, Optional.empty(), follow(next, voided, rules, now));
+            }
+        };
+    }
+
+    /**
+     * Whether this is still the state a simulation started from.
+     *
+     * @param simulated match given to the simulation
+     */
+    public boolean isStillSimulating(Match simulated) {
+        return id.equals(simulated.id) && stateVersion == simulated.stateVersion
+                && state.phase() == MatchPhase.SIMULATING
+                && launchedDiscId().equals(simulated.launchedDiscId());
+    }
+
+    /**
+     * Engine with the physics and rules frozen in this match.
+     *
+     * @throws IllegalStateException if these are not the rules of the match
+     */
+    public MatchEngine engine(MatchRules rules) {
+        if (!rulesetVersion.equals(rules.version())) {
+            throw new IllegalStateException("Match %s needs the rules %s".formatted(id, rulesetVersion));
+        }
+        return new MatchEngine(physics, rules);
+    }
+
     public ShotRefusedException refused(ShotRefusal refusal) {
         return new ShotRefusedException(refusal, stateVersion);
     }
@@ -127,6 +180,55 @@ public record Match(
     public Optional<Team> teamOf(UUID playerId) {
         return players.stream().filter(player -> player.playerId().equals(playerId)).findFirst()
                 .map(MatchPlayer::team);
+    }
+
+    /** Adds to the end of an attempt what comes after it: another turn, the interval or the end of the match. */
+    private MatchTransition follow(MatchState next, MatchEvent attemptEnd, MatchRules rules, Instant now) {
+        RoundState round = next.round();
+        List<MatchEvent> events = new ArrayList<>();
+        events.add(attemptEnd);
+        Optional<Instant> deadline = switch (next.phase()) {
+            case AIMING -> {
+                Instant turnEndsAt = now.plus(TURN_TIME);
+                if (round.shotLimit() > state.round().shotLimit()) {
+                    events.add(new MatchEvent.TieBreakStarted(
+                            round.shotLimit() - rules.regularShotsPerTeam(), round.shotLimit(), round.starter()));
+                }
+                events.add(new MatchEvent.TurnStarted(
+                        round.turn(), playerOf(round.turn()), turnEndsAt, round.shotLimit()));
+                yield Optional.of(turnEndsAt);
+            }
+            case ROUND_INTERVAL -> {
+                Optional<Instant> intervalEndsAt = Optional.of(now.plus(INTERVAL_TIME));
+                events.add(roundFinished(next, intervalEndsAt));
+                yield intervalEndsAt;
+            }
+            case FINISHED -> {
+                events.add(roundFinished(next, Optional.empty()));
+                events.add(matchFinished(next));
+                yield Optional.empty();
+            }
+            case ABANDONED -> {
+                events.add(matchFinished(next));
+                yield Optional.empty();
+            }
+            case SIMULATING -> throw new IllegalStateException("The attempt is not over");
+        };
+        return advance(next, deadline, events, now);
+    }
+
+    private static MatchEvent roundFinished(MatchState state, Optional<Instant> intervalEndsAt) {
+        RoundState round = state.round();
+        return new MatchEvent.RoundFinished(
+                round.score().leader().orElseThrow(), round.score(), state.roundWins(), intervalEndsAt);
+    }
+
+    private static MatchEvent matchFinished(MatchState state) {
+        return new MatchEvent.MatchFinished(state.winner(), state.endReason().orElseThrow(), state.roundWins());
+    }
+
+    private Optional<UUID> launchedDiscId() {
+        return state.round().launchedDisc().map(DiscState::id);
     }
 
     /** In the order of docs/API_REST.md: round, turn, phase, version, deadline and precision. */

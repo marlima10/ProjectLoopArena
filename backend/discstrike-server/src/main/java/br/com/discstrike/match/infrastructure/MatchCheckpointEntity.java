@@ -22,6 +22,8 @@ class MatchCheckpointEntity {
     private long stateVersion;
     @Column(name = "last_event_seq", nullable = false)
     private long lastEventSeq;
+    @Column(name = "last_settled_shot_id")
+    private UUID lastSettledShotId;
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
     private String state;
@@ -32,13 +34,19 @@ class MatchCheckpointEntity {
         // Required by JPA.
     }
 
-    MatchCheckpointEntity(Match match, String stateJson, Instant createdAt) {
+    /** @param lastSettledShotId latest shot with a result, even if it is older; null if there is none */
+    MatchCheckpointEntity(Match match, UUID lastSettledShotId, String stateJson, Instant createdAt) {
         id = UUID.randomUUID();
         matchId = match.id();
         stateVersion = match.stateVersion();
         lastEventSeq = match.lastEventSeq();
+        this.lastSettledShotId = lastSettledShotId;
         state = stateJson;
         this.createdAt = createdAt;
+    }
+
+    UUID lastSettledShotId() {
+        return lastSettledShotId;
     }
 
     String state() {

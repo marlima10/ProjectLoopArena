@@ -91,7 +91,7 @@ O usuário/equipe são inferidos da sessão. A direção de ataque é determinad
 }
 ```
 
-HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta. `VOIDED` indica lançamento anulado por falha física (ADR 019): a nova tentativa exige outro commandId e a versão atual.
+HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta. `VOIDED` indica lançamento anulado por falha física (ADR 019): a nova tentativa exige outro commandId e a versão atual. A simulação começa logo após o aceite, então um retry pode encontrar o lançamento já liquidado ou anulado.
 
 Detalhes do aceite:
 

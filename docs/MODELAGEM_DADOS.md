@@ -1,6 +1,6 @@
 # Modelagem de dados
 
-**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas; `shot` recebe só o aceite do lançamento, e a liquidação entra na tarefa 4.3. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa todas; em `shot`, o tipo TIMEOUT entra na tarefa 4.4. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
 
 ## Entidades e relacionamentos
 
@@ -47,6 +47,19 @@ Na física, o campo `config` toma o lugar de `state`. O exemplo está resumido; 
 ### Aceite do lançamento
 
 `shot.body_hash` é o SHA-256, em UTF-8, de `expectedStateVersion|xMm|yMm|angleDeg|powerPct|spinDegPerSec`, com os números sem zeros à direita. Mudar esse formato faria um retry legítimo de partida em andamento parecer outro comando. `request_state_version` é a versão que o jogador via; `accepted_state_version`, a versão criada pelo aceite. O disco lançado tem ID próprio, diferente do `shot.id`, e fica no checkpoint.
+
+### Liquidação do lançamento
+
+`shot.result` existe só em lançamentos SETTLED, nas unidades públicas (mm e graus). VOIDED não tem resultado. Os discos já são os que ficaram na mesa, e o placar é o da rodada depois do lançamento:
+
+```json
+{"schemaVersion":1,"discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":1840,"yMm":635,"vxMmPerSec":0,"vyMmPerSec":0,"angleDeg":0,"spinDegPerSec":0}],
+ "score":{"RED":5,"BLUE":0},"removedDiscIds":[],"metrics":{"distanceMm":1715,"bounces":0,"hits":0}}
+```
+
+`metrics` descreve o disco lançado: distância percorrida, rebotes nas bordas e contatos com discos.
+
+`match_checkpoint.last_settled_shot_id` é o último lançamento com resultado até aquela versão. Um lançamento anulado ou uma transição sem lançamento mantém o anterior. A linha de `round` acompanha placar, pares extras e situação a cada transição e não muda depois que a rodada termina.
 
 ### Valores definidos na migration
 

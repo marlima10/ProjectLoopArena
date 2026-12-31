@@ -1,5 +1,6 @@
 package br.com.discstrike.match.infrastructure;
 
+import br.com.discstrike.engine.match.EndReason;
 import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.model.Team;
@@ -51,6 +52,14 @@ class MatchEntity {
     private long eventSeq;
     @Column(name = "deadline_at")
     private Instant deadlineAt;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "winner_team")
+    private Team winnerTeam;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "end_reason")
+    private EndReason endReason;
+    @Column(name = "ended_at")
+    private Instant endedAt;
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
 
