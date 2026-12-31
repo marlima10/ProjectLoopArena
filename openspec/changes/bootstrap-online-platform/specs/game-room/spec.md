@@ -14,6 +14,21 @@ O servidor SHALL permitir criar sala pública ou privada, entrar com autorizaç�
 - **WHEN** dois jogadores tentam ocupar a última vaga simultaneamente
 - **THEN** somente um SHALL ocupar a vaga e a capacidade total SHALL permanecer dois
 
+### Requirement: Permanência na sala
+
+Cada jogador SHALL ocupar no máximo uma sala por vez. Quando o proprietário sair de uma sala aberta, o outro jogador SHALL assumir a propriedade; sem jogadores, a sala SHALL fechar. O convite SHALL ser opaco, guardado apenas como hash, ter prazo e perder a validade ao ser renovado ou quando o proprietário sair.
+
+#### Scenario: Jogador que já está em uma sala
+
+- **WHEN** um membro de uma sala tenta criar ou entrar em outra
+- **THEN** o pedido SHALL ser recusado com a indicação da sala atual
+
+#### Scenario: Saída do proprietário
+
+- **WHEN** o proprietário sai e resta um jogador
+- **THEN** esse jogador SHALL ser o novo proprietário, com a prontidão desfeita
+- **AND** o convite anterior SHALL ser recusado
+
 ### Requirement: Iniciar partida
 
 O proprietário SHALL poder iniciar uma partida quando ambos estiverem prontos. O servidor SHALL congelar jogadores, configuração de física, regras, sortear starter e criar checkpoint inicial.

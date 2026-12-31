@@ -1,6 +1,6 @@
 # Registro de decisões arquiteturais (ADR)
 
-Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/12/2026. Aprovação não significa implementação. Mudanças posteriores exigem nova decisão registrada.
+Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/12/2026; a ADR 020 está implementada e aguarda confirmação. Aprovação não significa implementação. Mudanças posteriores exigem nova decisão registrada.
 
 | ADR | Decisão | Estado | Motivação / alternativa |
 |---|---|---|---|
@@ -23,6 +23,7 @@ Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/
 | 017 | Linha de mira online de 250 mm, configurável | Aceita, valor ajustável | Igual à profundidade da zona de lançamento; alternativas: 150 ou 400 mm; ajustar após teste de jogabilidade |
 | 018 | Antes de abrir ao público: verificação de e-mail, recuperação de senha e bloqueio por tentativas no Keycloak | Aceita | Exige serviço de envio de e-mail; login com Google fica para depois |
 | 019 | Lançamento que não estabiliza em 30 s simulados é anulado e repetido; segunda falha seguida encerra a partida sem vencedor | Aceita | Não fabrica resultado; alternativas: congelar os discos e pontuar, ou encerrar na primeira falha |
+| 020 | Um jogador fica em uma sala por vez; se o proprietário sai, o outro assume; convite de sala privada vale 24 h | Proposta | Evita duas partidas ao mesmo tempo e salas sem dono; alternativas: várias salas por jogador, fechar a sala quando o dono sai, outro prazo |
 
 ## Regras digitais aprovadas em 30/12/2026
 

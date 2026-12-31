@@ -4,7 +4,9 @@ import br.com.discstrike.player.application.PlayerRepository;
 import br.com.discstrike.player.domain.DisplayName;
 import br.com.discstrike.player.domain.ExternalIdentity;
 import br.com.discstrike.player.domain.Player;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
@@ -31,6 +33,11 @@ class JpaPlayerRepository implements PlayerRepository {
     @Override
     public Optional<Player> findById(UUID id) {
         return players.findById(id).map(PlayerEntity::toDomain);
+    }
+
+    @Override
+    public List<Player> findAllById(Set<UUID> ids) {
+        return players.findByIdIn(ids).stream().map(PlayerEntity::toDomain).toList();
     }
 
     @Override

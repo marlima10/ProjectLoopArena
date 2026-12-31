@@ -1,6 +1,6 @@
 # Modelagem de dados
 
-**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor ainda não lê nem grava nelas. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor já usa as tabelas de jogadores e salas; as de partida ainda não. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
 
 ## Entidades e relacionamentos
 
@@ -24,7 +24,7 @@ erDiagram
 |---|---|---|
 | `player` | id UUID PK, oidc_issuer text, oidc_subject text, display_name varchar(32), status, created_at, updated_at | unique (issuer, subject); não guardar senha ou tokens no perfil |
 | `room` | id UUID, owner_player_id FK, name varchar(60), visibility PUBLIC/PRIVATE, mode SINGLE, status, invite_code_hash nullable, invite_expires_at nullable, version bigint, created_at | convite aleatório opaco, hash no banco, prazo; proibir entrada quando cheia/em partida |
-| `room_member` | room_id, player_id, seat smallint, ready bool, joined_at | PK(room_id,player_id); unique(room_id,seat); 2 vagas no MVP |
+| `room_member` | room_id, player_id, seat smallint, ready bool, joined_at | PK(room_id,player_id); unique(room_id,seat); unique(player_id), uma sala por jogador (ADR 020); 2 vagas no MVP; linhas removidas ao sair |
 | `match` | id, room_id FK, status, ruleset_version, physics_version, physics_config jsonb, starter_team, current_team, round_no, state_version bigint, event_seq bigint, deadline_at nullable, winner_team nullable, end_reason, started_at, ended_at | versionamento otimista e autoritativo; guardar versões de física/regras imutáveis |
 | `match_player` | id, match_id, player_id, team RED/BLUE, member_order, role PLAYER, joined_at | unique(match_id,player_id); unique(match_id,team,member_order); congelar lista ao iniciar |
 | `round` | id, match_id, number smallint, starter_team, red_side LEFT/RIGHT, status, red_score, blue_score, winner_team, regular_limit=8, extra_pairs, red_next_ready bool, blue_next_ready bool, started_at, ended_at | unique(match_id,number); 1..5 para rodadas |
@@ -47,11 +47,11 @@ Os tipos de `status`, `end_reason` e `event_type` devem ser validados em domíni
 
 Os valores que os contratos não fixavam (status de jogador, sala e rodada, e os motivos RESIGNED e DISCONNECTED) são derivação técnica, a confirmar nas tarefas 3.2, 3.3 e 4.4.
 
-O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogadores por sala, uma partida ativa por sala, um lançamento em simulação por partida e um só comando aceito por versão do estado. O limite de um lançamento anulado por tentativa fica na aplicação, porque o segundo encerra a partida.
+O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogadores por sala, uma sala por jogador, uma partida ativa por sala, um lançamento em simulação por partida e um só comando aceito por versão do estado. O limite de um lançamento anulado por tentativa fica na aplicação, porque o segundo encerra a partida.
 
 ### Índices sugeridos
 
-- `room(status, visibility, created_at)` para lobby; `room_member(player_id)`.
+- `room(status, visibility, created_at)` para lobby; `room_member(player_id)`, único.
 - `match(room_id, started_at)`; `match(status, deadline_at)` para recuperação/expiração; `match_player(player_id, match_id)` para histórico.
 - `shot(match_id, accepted_at)`, `shot(round_id, team, team_attempt)`; `match_checkpoint(match_id,state_version DESC)`.
 - `match_event(match_id,event_seq)` (já coberto pela unique); definir retenção e arquivo de eventos sem comprometer a reconstrução.

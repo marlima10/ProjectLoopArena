@@ -167,6 +167,7 @@ class DatabaseSchemaIT {
         "insert into room_member (room_id, player_id, seat) values (uuid(10), uuid(3), 2)         | room_member_seat_key",
         "insert into room_member (room_id, player_id, seat) values (uuid(10), uuid(3), 3)         | room_member_seat_check",
         "insert into room_member (room_id, player_id, seat) values (uuid(10), uuid(1), 2)         | room_member_pkey",
+        "insert into room (id, owner_player_id, name, visibility) values (uuid(11), uuid(3), 'Outra', 'PUBLIC'); insert into room_member (room_id, player_id, seat) values (uuid(11), uuid(1), 1) | room_member_player_key",
         "update room set invite_code_hash = sha256('x'), invite_expires_at = now()                | room_invite_check",
         "update room set visibility = 'PRIVATE', invite_code_hash = sha256('x')                   | room_invite_check",
         "update room set visibility = 'PRIVATE', invite_expires_at = now()                        | room_invite_check",
