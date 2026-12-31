@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 67 testes, 59 deles contra PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 112 testes, 88 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -14,7 +14,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | WebSocket | Cliente STOMP de integração | Handshake, CSRF, autorização, ordem, reconexão |
 | Frontend | Vitest e utilitários Angular | Stores/signals, cliente REST/WS, interpolação, UI |
 | E2E | Playwright (dois contextos autenticados) | Lobby, duas sessões, jogadas, score, encerramento, reconexão |
-| Fumaça | `scripts/smoke-test.sh` com Docker Compose | Ambiente completo sobe; interface e rota do Angular abrem; servidor responde pelo proxy. Não abre navegador |
+| Fumaça | `scripts/smoke-test.sh` com Docker Compose | Ambiente completo sobe; interface e rota do Angular abrem; servidor responde pelo proxy; login real no Keycloak, senha errada, perfil e logout. Não abre navegador |
 | Carga | k6 HTTP + WS/STOMP (implementação de frames) | Simulações simultâneas, latência, conectividade e recursos |
 
 ## Matriz de casos essenciais
@@ -65,6 +65,10 @@ O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade 
 ### Banco de dados
 
 As classes `*IT` rodam no `verify`, pelo Failsafe, e exigem Docker. Elas criam o banco do zero, atualizam um banco da versão anterior com dados e conferem que cada restrição importante recusa o dado inválido.
+
+### Acesso
+
+AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, sem CSRF ou com token inválido, resposta de login forjada, jogador desativado e tentativa de alterar outro jogador. As partes de WebSocket e de salas dependem das próximas tarefas.
 
 ### Lint
 

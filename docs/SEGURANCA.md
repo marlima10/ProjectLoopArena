@@ -11,6 +11,15 @@
 - Logout POST protegido e revogação de inscrições WS; revalidar autorização quando o papel/estado da sessão mudar.
 - Segredos (DB, OIDC, chaves) fora do Git. Configurar via ambiente/secret manager; incluir somente `.env.example` sem segredos.
 
+### Implementado na tarefa 3.2
+
+- Tudo é negado por padrão: só a saúde e as rotas de login são públicas, e `/api` exige um jogador. Pedidos anônimos recusados não criam sessão.
+- Login com PKCE, state e nonce. O endereço de retorno é fixo (`APP_BASE_URL`) e não depende dos cabeçalhos do pedido.
+- Os tokens ficam na sessão do servidor. O cookie `DISCSTRIKE_SESSION` é HttpOnly, SameSite=Lax e Secure por padrão; `SESSION_COOKIE_SECURE=false` é só para ambiente local sem HTTPS. A sessão expira após 30 minutos sem uso.
+- O jogador é criado no primeiro login. O nome público vem do nome de usuário, nunca do e-mail; se não servir, vira "Jogador".
+
+Limites conhecidos: a sessão fica na memória, portanto reiniciar o servidor desconecta todos; desativar um jogador impede novos logins, mas não encerra a sessão já aberta.
+
 ## Autorização
 
 | Papel | Permissões |

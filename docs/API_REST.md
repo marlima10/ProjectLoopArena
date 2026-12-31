@@ -1,24 +1,24 @@
 # Contrato proposto — API REST v1
 
-Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Os contratos abaixo são propostas, não endpoints existentes.
+Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação e `/players`, exceto `/players/me/matches`; as demais são propostas.
 
 ## Autenticação e CSRF
 
 | Método / rota | Uso |
 |---|---|
 | GET /oauth2/authorization/{registrationId} | Iniciar login OIDC por redirecionamento do navegador (rota Spring Security, fora de /api/v1) |
-| GET /api/v1/auth/me | Identidade, jogador e permissões atuais; 401 se não autenticado |
-| GET /api/v1/auth/csrf | Entregar nome do header e token CSRF da sessão para chamadas mutáveis e CONNECT STOMP |
-| POST /api/v1/auth/logout | Encerrar sessão local e, se configurado, RP-initiated logout do IdP; CSRF |
+| GET /api/v1/auth/me | 200 {playerId, displayName, roles}; 401 se não autenticado |
+| GET /api/v1/auth/csrf | 200 {headerName, token} da sessão, para chamadas mutáveis e CONNECT STOMP; 401 se não autenticado |
+| POST /api/v1/auth/logout | 204; encerra a sessão local e a do Keycloak; CSRF. O servidor chama o Keycloak diretamente, sem redirecionar o navegador |
 
-Endpoints mutáveis exigem CSRF. Cookies HttpOnly/Secure em produção, política SameSite adequada ao fluxo OIDC, rotação de sessão no login. Não retornar refresh/access token ao JavaScript. O callback OIDC é gerenciado pelo framework.
+Endpoints mutáveis exigem CSRF. Cookies HttpOnly/Secure em produção, política SameSite adequada ao fluxo OIDC, rotação de sessão no login. Não retornar refresh/access token ao JavaScript. O callback OIDC é gerenciado pelo framework. Depois do login, o navegador volta para `/`; se o login falhar, para `/?login=failed`.
 
 ## Jogadores
 
 | Método | Endpoint | Retorno |
 |---|---|---|
-| GET | /players/me | 200 PlayerProfile (id, displayName, avatarKey opcional) |
-| PATCH | /players/me | 200 perfil atualizado; validação de tamanho/caracteres |
+| GET | /players/me | 200 PlayerProfile (id, displayName); avatarKey fica para depois |
+| PATCH | /players/me | 200 perfil atualizado; corpo {displayName}: 1 a 32 letras, números, espaços, ponto, hífen, apóstrofo ou sublinhado |
 | GET | /players/{playerId} | 200 perfil público minimizado |
 | GET | /players/me/matches?page=0&size=20 | 200 histórico paginado, somente partidas autorizadas |
 
@@ -113,7 +113,7 @@ GET /rankings?queue=SINGLE; POST /matchmaking/queue; DELETE /matchmaking/queue/m
 
 ## Erros
 
-Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace. Exemplo:
+Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace. `traceId` ainda não é enviado; entra com a observabilidade. Exemplo:
 
 ```json
 {
@@ -132,8 +132,9 @@ Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace
 | 400 | MALFORMED_REQUEST, INVALID_POSITION, INVALID_PARAMETER |
 | 401 | UNAUTHENTICATED |
 | 403 | FORBIDDEN, CSRF_INVALID |
-| 404 | ROOM_NOT_FOUND, MATCH_NOT_FOUND (inclui recursos privados não autorizados conforme política) |
+| 404 | NOT_FOUND, PLAYER_NOT_FOUND, ROOM_NOT_FOUND, MATCH_NOT_FOUND (inclui recursos privados não autorizados conforme política) |
 | 409 | WRONG_TURN, MATCH_NOT_AIMING, MATCH_NOT_IN_INTERVAL, DEADLINE_EXPIRED, STALE_MATCH_STATE, COMMAND_ID_CONFLICT, ROOM_FULL, DISC_OVERLAP |
+| 405, 415 | METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE |
 | 410 | EVENT_HISTORY_EXPIRED (recuperar snapshot) |
 | 422 | Regra de domínio sem conflito de estado, se adotado; manter consistente |
 | 429 | RATE_LIMITED |

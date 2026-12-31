@@ -1,6 +1,19 @@
 # Used by scripts/smoke-test.sh: only the web port is published, so the test can run next to the local environment.
 services:
+  server:
+    environment:
+      APP_BASE_URL: http://localhost:8088
   postgres:
     ports: !reset []
   keycloak:
     ports: !reset []
+  # Signs in like a browser would. It runs inside the networks because the realm only accepts fixed addresses.
+  login-check:
+    image: curlimages/curl:8.24.0
+    profiles: [check]
+    networks: [app, data]
+    environment:
+      PLAYER_PASSWORD: ${DEV_PLAYER_PASSWORD}
+    volumes:
+      - ./infrastructure/docker/smoke-login.sh:/smoke-login.sh:ro
+    entrypoint: ["sh", "/smoke-login.sh"]

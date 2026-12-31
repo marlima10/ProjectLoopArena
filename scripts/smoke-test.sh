@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sobe um ambiente descartável, verifica a interface e o servidor pelo proxy e remove tudo. Guia: readme.md
+# Sobe um ambiente descartável, verifica a interface, o servidor e o login e remove tudo. Guia: readme.md
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -80,6 +80,11 @@ check_backend() {
     echo "ok  servidor pelo proxy"
 }
 
+check_login() {
+    compose run --rm --quiet-pull login-check || fail "o login pelo Keycloak não funcionou."
+    echo "ok  login, perfil e logout"
+}
+
 cd "$ROOT"
 command -v curl >/dev/null || fail "o comando curl não foi encontrado."
 command -v docker >/dev/null || fail "o comando docker não foi encontrado. Instale o Docker Desktop."
@@ -98,4 +103,5 @@ BASE_URL="http://$(compose port web 8080)" || fail "a porta da interface não fo
 
 check_frontend
 check_backend
+check_login
 echo "Teste de fumaça concluído com sucesso."
