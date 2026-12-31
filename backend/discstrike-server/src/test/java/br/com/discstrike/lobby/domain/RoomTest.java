@@ -125,6 +125,25 @@ class RoomTest {
     }
 
     @Test
+    void theOwnerStartsTheMatchWhenBothAreReady() {
+        Room ready = open.join(GUEST, NO_CODE, NOW).withReady(OWNER, true).withReady(GUEST, true);
+
+        assertThat(ready.startMatch(OWNER)).isEqualTo(with(ready, RoomStatus.IN_MATCH));
+        assertRefused(() -> ready.startMatch(GUEST), RoomRefusal.NOT_THE_OWNER);
+        assertRefused(() -> ready.startMatch(STRANGER), RoomRefusal.NOT_A_MEMBER);
+        assertRefused(() -> ready.startMatch(OWNER).startMatch(OWNER), RoomRefusal.IN_MATCH);
+    }
+
+    @Test
+    void theMatchWaitsForTwoReadyPlayers() {
+        Room full = open.join(GUEST, NO_CODE, NOW);
+
+        assertRefused(() -> open.withReady(OWNER, true).startMatch(OWNER), RoomRefusal.PLAYERS_NOT_READY);
+        assertRefused(() -> full.withReady(OWNER, true).startMatch(OWNER), RoomRefusal.PLAYERS_NOT_READY);
+        assertRefused(() -> full.withReady(GUEST, true).startMatch(OWNER), RoomRefusal.PLAYERS_NOT_READY);
+    }
+
+    @Test
     void nothingChangesDuringAMatch() {
         Room playing = with(locked.join(GUEST, CODE, NOW), RoomStatus.IN_MATCH);
 

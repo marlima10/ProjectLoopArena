@@ -24,6 +24,7 @@ Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/
 | 018 | Antes de abrir ao público: verificação de e-mail, recuperação de senha e bloqueio por tentativas no Keycloak | Aceita | Exige serviço de envio de e-mail; login com Google fica para depois |
 | 019 | Lançamento que não estabiliza em 30 s simulados é anulado e repetido; segunda falha seguida encerra a partida sem vencedor | Aceita | Não fabrica resultado; alternativas: congelar os discos e pontuar, ou encerrar na primeira falha |
 | 020 | Um jogador fica em uma sala por vez; se o proprietário sai, o outro assume; convite de sala privada vale 24 h | Proposta | Evita duas partidas ao mesmo tempo e salas sem dono; alternativas: várias salas por jogador, fechar a sala quando o dono sai, outro prazo |
+| 021 | A primeira vaga da sala joga de vermelho e a segunda de azul; só a equipe que começa é sorteada | Proposta | O regulamento sorteia apenas quem começa; alternativas: sortear também as cores ou deixar os jogadores escolherem |
 
 ## Regras digitais aprovadas em 30/12/2026
 

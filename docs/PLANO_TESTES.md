@@ -70,6 +70,10 @@ As classes `*IT` rodam no `verify`, pelo Failsafe, e exigem Docker. Elas criam o
 
 AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, sem CSRF ou com token inválido, resposta de login forjada, jogador desativado e tentativa de alterar outro jogador. Nas salas, os testes conferem que uma sala privada é indistinguível de uma inexistente, que quem está fora não age nela e que corridas pela última vaga, por várias salas e pela prontidão terminam corretas. A parte de WebSocket depende das próximas tarefas.
 
+### Início da partida
+
+`MatchStartIT` confere, com o PostgreSQL real, quem pode iniciar, os dados gravados, a ordem dos eventos e a leitura do checkpoint, inclusive com discos e durante uma simulação. Seis pedidos simultâneos criam uma só partida, e uma falha na gravação deixa a sala aberta.
+
 ### Lint
 
 No backend, os avisos do compilador (`-Xlint:all`, menos `processing`) quebram o build; não há ferramenta de estilo separada. No frontend, `npm run lint` usa ESLint com regras estritas de TypeScript, Angular e acessibilidade, e `npm run format:check` usa Prettier. O Frontend CI também roda `npm audit` e falha com vulnerabilidades altas ou críticas. A análise de dependências do backend ainda não foi configurada.

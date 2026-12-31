@@ -109,12 +109,19 @@ public record Room(
         return with(status, ownerId, mapMember(playerId, member -> member.withReady(ready)), invite);
     }
 
+    /** The owner starts the match when both seats are taken by ready players. */
+    public Room startMatch(UUID playerId) {
+        requireOwner(playerId);
+        requireOpen();
+        if (members.size() < CAPACITY || !members.stream().allMatch(RoomMember::ready)) {
+            throw new RoomRefusedException(RoomRefusal.PLAYERS_NOT_READY);
+        }
+        return with(RoomStatus.IN_MATCH, ownerId, members, invite);
+    }
+
     /** Replaces the previous invite, which stops working. */
     public Room withInvite(UUID playerId, Invite newInvite) {
-        requireMember(playerId);
-        if (!ownerId.equals(playerId)) {
-            throw new RoomRefusedException(RoomRefusal.NOT_THE_OWNER);
-        }
+        requireOwner(playerId);
         if (visibility != RoomVisibility.PRIVATE) {
             throw new RoomRefusedException(RoomRefusal.NOT_PRIVATE);
         }
@@ -126,6 +133,13 @@ public record Room(
         requireVisibleTo(playerId);
         if (!hasMember(playerId)) {
             throw new RoomRefusedException(RoomRefusal.NOT_A_MEMBER);
+        }
+    }
+
+    private void requireOwner(UUID playerId) {
+        requireMember(playerId);
+        if (!ownerId.equals(playerId)) {
+            throw new RoomRefusedException(RoomRefusal.NOT_THE_OWNER);
         }
     }
 

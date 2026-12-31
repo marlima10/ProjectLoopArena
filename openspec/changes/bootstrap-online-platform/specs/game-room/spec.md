@@ -31,9 +31,19 @@ Cada jogador SHALL ocupar no máximo uma sala por vez. Quando o proprietário sa
 
 ### Requirement: Iniciar partida
 
-O proprietário SHALL poder iniciar uma partida quando ambos estiverem prontos. O servidor SHALL congelar jogadores, configuração de física, regras, sortear starter e criar checkpoint inicial.
+O proprietário SHALL poder iniciar uma partida quando ambos estiverem prontos. O servidor SHALL congelar jogadores, configuração de física, regras, sortear starter e criar checkpoint inicial. O ocupante da primeira vaga SHALL jogar de vermelho e o da segunda, de azul.
 
 #### Scenario: Dois jogadores prontos
 
 - **WHEN** o proprietário solicita início e os dois jogadores estão prontos
 - **THEN** a partida SHALL ser criada em AIMING com dois assentos, placar inicial zero e deadline definido
+
+#### Scenario: Início não permitido
+
+- **WHEN** falta um jogador ou a prontidão de algum deles, ou quem pede não é o proprietário
+- **THEN** o pedido SHALL ser recusado e a sala SHALL continuar aberta
+
+#### Scenario: Pedidos simultâneos de início
+
+- **WHEN** o proprietário envia vários pedidos de início ao mesmo tempo
+- **THEN** somente uma partida SHALL ser criada

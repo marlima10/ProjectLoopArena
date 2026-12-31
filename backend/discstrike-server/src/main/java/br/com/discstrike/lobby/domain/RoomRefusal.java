@@ -9,6 +9,7 @@ public enum RoomRefusal {
     FULL,
     IN_MATCH,
     NOT_PRIVATE,
+    PLAYERS_NOT_READY,
     PLAYER_IN_ANOTHER_ROOM,
     INVALID_NAME
 }
