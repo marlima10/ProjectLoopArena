@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 17 testes e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem apenas a base, com 67 testes, 59 deles contra PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -61,6 +61,10 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 ### Situação da matriz
 
 O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. RULE-07 e RULE-08 estão cobertas nas transições; os prazos de 60 s e 45 s dependem do relógio do servidor. RULE-10 e RULE-11 (desconexão) serão testadas na tarefa 4.4.
+
+### Banco de dados
+
+As classes `*IT` rodam no `verify`, pelo Failsafe, e exigem Docker. Elas criam o banco do zero, atualizam um banco da versão anterior com dados e conferem que cada restrição importante recusa o dado inválido.
 
 ### Lint
 

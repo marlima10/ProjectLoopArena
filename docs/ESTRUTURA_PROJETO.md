@@ -1,6 +1,6 @@
 # Estrutura do projeto
 
-Monorepo GitHub, com módulos Maven no diretório backend e frontend Angular fora do build Maven. O `backend/` tem o `discstrike-engine` completo e a base do `discstrike-server`; o `frontend/` tem a base Angular, com `home/` e `not-found/`. As demais pastas do código são **propostas** e serão criadas com as respectivas tarefas. O simulador permanece na raiz como `moledodejogo.html`.
+Monorepo GitHub, com módulos Maven no diretório backend e frontend Angular fora do build Maven. O `backend/` tem o `discstrike-engine` completo e a base do `discstrike-server`, com as migrations do banco; o `frontend/` tem a base Angular, com `home/` e `not-found/`. As demais pastas do código são **propostas** e serão criadas com as respectivas tarefas. O simulador permanece na raiz como `moledodejogo.html`.
 
 ```text
 discstrike/

@@ -45,6 +45,7 @@ jobs:
           name: backend-reports
           path: |
             backend/*/target/surefire-reports/
+            backend/*/target/failsafe-reports/
             backend/*/target/site/jacoco/
           if-no-files-found: warn
           retention-days: 14

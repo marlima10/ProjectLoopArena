@@ -1,6 +1,6 @@
 # Modelagem de dados
 
-**Modelo lógico proposto para PostgreSQL**, não DDL executado. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
+**Modelo das tabelas do MVP**, criado pelas migrations em `backend/discstrike-server/src/main/resources/db/migration`. O servidor ainda não lê nem grava nelas. UUID para identificadores expostos; timestamp com timezone (UTC); nomes snake_case no banco; status como strings/constraints ou enums escolhidos na migration. Migrations com Flyway, preferência por constraints + índices explícitos. Dados da identidade OIDC pelo par issuer/subject, não pelo e-mail como chave.
 
 ## Entidades e relacionamentos
 
@@ -33,6 +33,21 @@ erDiagram
 | `match_event` | id UUID, match_id, event_seq bigint, state_version, event_type, schema_version, payload jsonb, occurred_at | unique(match_id,event_seq); log ordenado durável, publicar após commit |
  
 Os tipos de `status`, `end_reason` e `event_type` devem ser validados em domínio e constraints. Coordenadas e comandos da API podem usar numeric de precisão definida; o checkpoint de física usa formato JSON versionado com valores finitos e unidade explícita. Evitar duplicar dados sem necessidade: placar da rodada, vitórias e limite de discos são parte do checkpoint/estado; projeções em tabela podem ser atualizadas atomicamente.
+
+### Valores definidos na migration
+
+| Campo | Valores |
+|---|---|
+| `player.status` | ACTIVE, DISABLED |
+| `room.status` | OPEN, IN_MATCH, CLOSED |
+| `match.status` | AIMING, SIMULATING, ROUND_INTERVAL, FINISHED, ABANDONED |
+| `match.end_reason` | ROUNDS_WON (só com FINISHED); RESIGNED, DISCONNECTED ou PHYSICS_FAILURE (só com ABANDONED). DISCONNECTED sem vencedor significa que os dois saíram |
+| `round.status` | IN_PROGRESS, FINISHED, ABANDONED |
+| `shot.status` | ACCEPTED, SETTLED, VOIDED, FAILED_RECOVERY |
+
+Os valores que os contratos não fixavam (status de jogador, sala e rodada, e os motivos RESIGNED e DISCONNECTED) são derivação técnica, a confirmar nas tarefas 3.2, 3.3 e 4.4.
+
+O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogadores por sala, uma partida ativa por sala, um lançamento em simulação por partida e um só comando aceito por versão do estado. O limite de um lançamento anulado por tentativa fica na aplicação, porque o segundo encerra a partida.
 
 ### Índices sugeridos
 
