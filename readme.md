@@ -6,7 +6,7 @@
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. A interface acompanha salas e partidas por WebSocket/STOMP, com placar e relógio do servidor. A interface se reconecta automaticamente e recupera o estado oficial.
+**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. A interface acompanha salas e partidas por WebSocket/STOMP, com placar e relógio do servidor. A suíte Playwright verifica que dois jogadores veem o mesmo estado oficial após a reconexão.
 
 ## Documentos
 
@@ -49,7 +49,7 @@ O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platf
 
 ## Próxima ação
 
-Validar a partida em dois contextos de navegador, incluindo reconexão, teclado, toque e autorização (tarefa 5.6).
+A fase 5 foi concluída. A tarefa 6.1 reúne as verificações de backend, frontend, integração e segurança.
 
 ## Build e testes do backend
 
@@ -93,6 +93,8 @@ npm run lint
 npm run test:ci
 npm run build
 ```
+
+Para rodar os testes Playwright com Chromium e Docker, siga o roteiro de [dois navegadores](docs/PLANO_TESTES.md#dois-navegadores).
 
 Se a formatação falhar, `npm run format` a corrige. O relatório de cobertura fica em `frontend/coverage`; os testes falham abaixo de 70% das linhas. O resultado do build fica em `frontend/dist`.
 

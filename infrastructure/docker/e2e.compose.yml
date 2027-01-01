@@ -1,0 +1,7 @@
+# Used by frontend/e2e: free ports and a realm derived from the development one, next to any local environment.
+services:
+  postgres:
+    ports: !reset []
+  keycloak:
+    volumes:
+      - ${E2E_REALM_DIR:?definido por frontend/e2e/support/environment.ts}:/opt/keycloak/data/import:ro

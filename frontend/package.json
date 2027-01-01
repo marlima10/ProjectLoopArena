@@ -7,6 +7,7 @@
     "build": "ng build",
     "test": "ng test",
     "test:ci": "ng test --watch=false --coverage",
+    "e2e": "playwright test --config e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0"
@@ -28,6 +29,8 @@
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "angular-eslint": "22.9.0",
     "eslint": "10.17.0",
