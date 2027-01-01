@@ -6,7 +6,7 @@
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. As telas de jogo e a sincronização em tempo real pertencem à fase 5.
+**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. As telas de jogo já funcionam com a API REST. A sincronização em tempo real está em desenvolvimento.
 
 ## Documentos
 
@@ -42,8 +42,8 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
 | Servidor (`backend/discstrike-server`) | Login, perfil, salas e partidas, com lançamentos, prazos, resultados, consultas REST e recuperação após falha. WebSocket autenticado, com presença, ainda sem publicar eventos |
 | Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
-| Frontend Angular (`frontend`) | Base criada, só com a página inicial |
-| Telas do jogo e publicação em tempo real | Não iniciadas |
+| Frontend Angular (`frontend`) | Login, perfil, lobby, salas e partida com controles Canvas por mouse, toque e teclado |
+| Sincronização da interface em tempo real | A interface consulta a API REST periodicamente até a integração com STOMP |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 

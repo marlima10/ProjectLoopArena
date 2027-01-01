@@ -1,0 +1,134 @@
+<h1 class="visually-hidden">Partida</h1>
+
+@if (match(); as match) {
+  <app-scoreboard [match]="match" />
+
+  <div class="layout">
+    <section class="panel table" aria-label="Mesa">
+      <p class="turn" role="status">{{ texts()?.turn }}</p>
+      <div class="board">
+        @if (scene(); as scene) {
+          <app-board [scene]="scene" (intentChange)="store.aim($event)" />
+        }
+        @if (match.phase === 'SIMULATING') {
+          <div class="overlay">
+            <p role="status">{{ texts()?.simulation }}</p>
+          </div>
+        }
+      </div>
+
+      @if (match.phase === 'ROUND_INTERVAL') {
+        <div class="message">
+          <h2>Rodada {{ match.roundNumber }} encerrada</h2>
+          <p>
+            Vermelho {{ match.score.RED }}, azul {{ match.score.BLUE }}. A próxima rodada começa ao
+            fim do intervalo ou quando os dois jogadores estiverem prontos.
+          </p>
+          @if (ready()) {
+            <p role="status">Você está pronto. Aguardando o adversário.</p>
+          } @else {
+            <button
+              type="button"
+              class="primary"
+              [disabled]="store.busy()"
+              (click)="store.readyForNextRound()"
+            >
+              Estou pronto
+            </button>
+          }
+        </div>
+      }
+      @if (over()) {
+        <div class="message">
+          <h2>{{ texts()?.result }}</h2>
+          <p>
+            {{ texts()?.reason }} Rodadas vencidas: vermelho {{ match.roundWins.RED }}, azul
+            {{ match.roundWins.BLUE }}.
+          </p>
+          <a class="button primary" [routerLink]="exit().link">{{ exit().label }}</a>
+        </div>
+      }
+
+      <p class="legend">
+        Pontos do alvo, do centro para fora: <b>5</b>, <b>3</b>, <b>2</b> e <b>1</b>. Nos discos,
+        <b>V</b> é vermelho e <b>A</b> é azul.
+      </p>
+      @if (match.discs; as discs) {
+        <details>
+          <summary>Posição dos discos ({{ discs.length }})</summary>
+          <p>Distâncias do centro do disco até as bordas esquerda e superior da mesa.</p>
+          <ul>
+            @for (disc of discs; track disc.id) {
+              <li>
+                {{ teamNames[disc.team] }}: {{ disc.xMm.toFixed(0) }} mm e
+                {{ disc.yMm.toFixed(0) }} mm
+              </li>
+            } @empty {
+              <li>Nenhum disco na mesa.</li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+
+    @if (!over()) {
+      <aside class="panel controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Lançamento</h2>
+        <app-launch-controls
+          [intent]="store.intent()"
+          [canAim]="store.canAim()"
+          [canLaunch]="store.canLaunch()"
+          [shotStatus]="store.shotStatus()"
+          (intentChange)="store.aim($event)"
+          (launched)="store.launch()"
+        />
+        @if (store.canAim() && store.occupied()) {
+          <p class="notice failed" role="status">
+            Há um disco nesta posição. Mova o seu antes de lançar.
+          </p>
+        }
+        @if (store.notice(); as notice) {
+          <p class="notice" [class.failed]="notice.failed" role="alert">{{ notice.text }}</p>
+        }
+        <p class="hint">
+          Na sua vez, toque na sua faixa para posicionar o disco e arraste a partir dele para mirar.
+          A linha mostra só a direção inicial.
+        </p>
+        @if (confirmingResignation()) {
+          <div class="resign">
+            <p id="resign-question">Desistir dá a vitória ao adversário. Confirma?</p>
+            <button
+              type="button"
+              aria-describedby="resign-question"
+              [disabled]="store.busy()"
+              (click)="resign()"
+            >
+              Confirmar desistência
+            </button>
+            <button type="button" (click)="confirmingResignation.set(false)">
+              Continuar jogando
+            </button>
+          </div>
+        } @else {
+          <button type="button" [disabled]="store.busy()" (click)="confirmingResignation.set(true)">
+            Desistir
+          </button>
+        }
+      </aside>
+    }
+  </div>
+}
+
+@if (offline()) {
+  <p class="notice failed" role="alert">
+    {{ store.problem()?.message }} A partida será atualizada assim que houver resposta.
+  </p>
+} @else if (store.problem(); as problem) {
+  <section class="panel">
+    <h2>Não foi possível abrir a partida</h2>
+    <p role="alert">{{ problem.message }}</p>
+    <a routerLink="/salas">Ver salas</a>
+  </section>
+} @else if (!match()) {
+  <p role="status">Carregando a partida…</p>
+}

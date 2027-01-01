@@ -13,12 +13,6 @@ p {
   max-width: 65ch;
 }
 
-.notice {
-  margin-bottom: 0;
-  padding: 9px 13px;
-  border-left: 3px solid var(--gold);
-}
-
 dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));

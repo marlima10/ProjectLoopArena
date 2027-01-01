@@ -43,3 +43,86 @@ a {
   border: 1px solid var(--line);
   border-radius: 13px;
 }
+
+button,
+.button {
+  display: inline-block;
+  min-height: 42px;
+  padding: 9px 15px;
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  color: var(--text);
+  background: #242d3a;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  background: #313c4b;
+}
+
+.primary {
+  color: #141820;
+  background: var(--gold);
+  border-color: var(--gold);
+  font-weight: 800;
+}
+
+.primary:hover {
+  background: #ffdd68;
+}
+
+:disabled,
+[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input {
+  font: inherit;
+}
+
+input:not([type='checkbox'], [type='range']) {
+  min-width: 0;
+  padding: 9px 11px;
+  color: var(--text);
+  background: #11151c;
+  border: 1px solid #5b6778;
+  border-radius: 8px;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--gold);
+}
+
+.notice {
+  margin: 0;
+  padding: 9px 13px;
+  border-left: 3px solid var(--gold);
+}
+
+.notice.failed {
+  color: #ffb6b8;
+  border-left-color: var(--red);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

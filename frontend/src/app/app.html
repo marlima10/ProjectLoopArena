@@ -7,7 +7,20 @@
     <img src="loop-arena-logo.png" alt="" width="96" height="96" />
     <span class="brand-text">LOOP ARENA</span>
   </a>
+  @if (session.user(); as user) {
+    <nav aria-label="Principal">
+      <a routerLink="/salas" routerLinkActive="current" ariaCurrentWhenActive="page">Salas</a>
+      <a routerLink="/perfil" routerLinkActive="current" ariaCurrentWhenActive="page">
+        <span class="visually-hidden">Perfil de </span>{{ user.displayName }}
+      </a>
+      <button type="button" [disabled]="leaving()" (click)="logout()">Sair</button>
+    </nav>
+  }
 </header>
+
+@if (logoutProblem(); as message) {
+  <p class="notice failed" role="alert">{{ message }}</p>
+}
 
 <main #content id="content" tabindex="-1">
   <router-outlet />
