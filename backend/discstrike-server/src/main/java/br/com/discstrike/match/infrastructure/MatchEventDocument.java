@@ -2,11 +2,13 @@ package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.match.EndReason;
 import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.match.application.MatchView;
 import br.com.discstrike.match.domain.MatchEvent;
 import br.com.discstrike.match.domain.ShotResult;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -40,7 +42,8 @@ record MatchEventDocument(String type, Object payload) {
     static MatchEventDocument of(MatchEvent event) {
         return switch (event) {
             case MatchEvent.MatchStarted(var initial) -> new MatchEventDocument(
-                    "MATCH_STARTED", MatchSnapshot.of(initial, Map.of(), initial.startedAt()));
+                    "MATCH_STARTED", MatchSnapshot.of(
+                            new MatchView(initial, Optional.empty()), Map.of(), initial.startedAt()));
             case MatchEvent.RoundStarted round -> new MatchEventDocument("ROUND_STARTED", round);
             case MatchEvent.TurnStarted turn -> new MatchEventDocument("TURN_STARTED", turn);
             case MatchEvent.ShotStarted shot -> new MatchEventDocument("SHOT_STARTED", shot);

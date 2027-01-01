@@ -96,6 +96,107 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/v1/matches/{matchId}" : {
+      "get" : {
+        "operationId" : "match.get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchSnapshot"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "match" ]
+      }
+    },
+    "/api/v1/matches/{matchId}/events" : {
+      "get" : {
+        "operationId" : "match.events",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "afterSeq",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventList"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "match" ]
+      }
+    },
     "/api/v1/matches/{matchId}/resign" : {
       "post" : {
         "operationId" : "match.resign",
@@ -259,6 +360,54 @@
         "tags" : [ "shot" ]
       }
     },
+    "/api/v1/matches/{matchId}/shots/{shotId}" : {
+      "get" : {
+        "operationId" : "shot.get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "shotId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShotState"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "shot" ]
+      }
+    },
     "/api/v1/players/me" : {
       "get" : {
         "operationId" : "player.me",
@@ -328,6 +477,60 @@
           "session" : [ ]
         } ],
         "tags" : [ "player" ]
+      }
+    },
+    "/api/v1/players/me/matches" : {
+      "get" : {
+        "operationId" : "match.history",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 1000,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchHistory"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Erro no formato RFC 9457"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "tags" : [ "match" ]
       }
     },
     "/api/v1/players/{playerId}" : {
@@ -724,6 +927,29 @@
   },
   "components" : {
     "schemas" : {
+      "Checkpoint" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "discs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Disc"
+            }
+          },
+          "lastEventSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "CreateRoomRequest" : {
         "type" : "object",
         "properties" : {
@@ -807,11 +1033,85 @@
           }
         }
       },
+      "EventList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MatchEventEnvelope"
+            }
+          },
+          "lastEventSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "JoinRoomRequest" : {
         "type" : "object",
         "properties" : {
           "inviteCode" : {
             "type" : "string"
+          }
+        }
+      },
+      "MatchEventEnvelope" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "eventSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payload" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "schemaVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MatchHistory" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MatchSummary"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -872,6 +1172,10 @@
               "$ref" : "#/components/schemas/Disc"
             }
           },
+          "endReason" : {
+            "type" : "string",
+            "enum" : [ "ROUNDS_WON", "PHYSICS_FAILURE", "RESIGNED", "DISCONNECTED" ]
+          },
           "frameSeq" : {
             "type" : "integer",
             "format" : "int64"
@@ -905,6 +1209,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "roundReady" : {
+            "$ref" : "#/components/schemas/Ready"
+          },
           "roundWins" : {
             "$ref" : "#/components/schemas/Tally"
           },
@@ -929,11 +1236,57 @@
           "shotsUsed" : {
             "$ref" : "#/components/schemas/Tally"
           },
+          "simulation" : {
+            "$ref" : "#/components/schemas/Simulation"
+          },
           "stateVersion" : {
             "type" : "integer",
             "format" : "int64"
           },
           "turnTeam" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          },
+          "winnerTeam" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          }
+        }
+      },
+      "MatchSummary" : {
+        "type" : "object",
+        "properties" : {
+          "endReason" : {
+            "type" : "string",
+            "enum" : [ "ROUNDS_WON", "PHYSICS_FAILURE", "RESIGNED", "DISCONNECTED" ]
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "opponent" : {
+            "$ref" : "#/components/schemas/Opponent"
+          },
+          "phase" : {
+            "type" : "string",
+            "enum" : [ "AIMING", "SIMULATING", "ROUND_INTERVAL", "FINISHED", "ABANDONED" ]
+          },
+          "roundWins" : {
+            "$ref" : "#/components/schemas/Tally"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "team" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          },
+          "winnerTeam" : {
             "type" : "string",
             "enum" : [ "RED", "BLUE" ]
           }
@@ -955,6 +1308,35 @@
           "seat" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "Metrics" : {
+        "type" : "object",
+        "properties" : {
+          "bounces" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "distanceMm" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "hits" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Opponent" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "playerId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -1168,6 +1550,30 @@
           }
         }
       },
+      "ShotOutcome" : {
+        "type" : "object",
+        "properties" : {
+          "discs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Disc"
+            }
+          },
+          "metrics" : {
+            "$ref" : "#/components/schemas/Metrics"
+          },
+          "removedDiscIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "score" : {
+            "$ref" : "#/components/schemas/Tally"
+          }
+        }
+      },
       "ShotRequest" : {
         "type" : "object",
         "properties" : {
@@ -1193,6 +1599,69 @@
           }
         },
         "required" : [ "angleDeg", "commandId", "expectedStateVersion", "position", "powerPct", "spinDegPerSec" ]
+      },
+      "ShotState" : {
+        "type" : "object",
+        "properties" : {
+          "acceptedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "acceptedStateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "attempt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "matchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/ShotOutcome"
+          },
+          "roundNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "settledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "shotId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "stateVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACCEPTED", "SETTLED", "VOIDED", "FAILED_RECOVERY" ]
+          },
+          "team" : {
+            "type" : "string",
+            "enum" : [ "RED", "BLUE" ]
+          }
+        }
+      },
+      "Simulation" : {
+        "type" : "object",
+        "properties" : {
+          "checkpoint" : {
+            "$ref" : "#/components/schemas/Checkpoint"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "RECOVERING", "FAILED_RECOVERY" ]
+          }
+        }
       },
       "Tally" : {
         "type" : "object",

@@ -7,6 +7,9 @@ import br.com.discstrike.match.domain.Shot;
 import br.com.discstrike.match.domain.ShotSettlement;
 import br.com.discstrike.match.domain.ShotStatus;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -68,6 +71,48 @@ class JpaShotRepository implements ShotRepository {
         Match match = expired.transition().match();
         entities.persist(new ShotEntity(expired, roundId(match.id(), expired.roundNumber()),
                 matchPlayerId(match.id(), match.playerOf(expired.team()))));
+    }
+
+    @Override
+    public List<PendingShot> findPending(Instant limit, Optional<PendingShot> after, int size) {
+        String nextPage = after.isEmpty() ? "" : """
+                and (s.acceptedAt > :afterInstant or s.acceptedAt = :afterInstant and s.matchId > :afterMatch)""";
+        TypedQuery<PendingShot> query = entities.createQuery("""
+                        select new br.com.discstrike.match.application.ShotRepository$PendingShot(
+                            s.matchId, s.id, s.acceptedStateVersion, s.acceptedAt)
+                        from ShotEntity s
+                        where s.status = :accepted and s.acceptedAt <= :limit %s
+                        order by s.acceptedAt, s.matchId""".formatted(nextPage), PendingShot.class)
+                .setParameter("accepted", ShotStatus.ACCEPTED)
+                .setParameter("limit", limit)
+                .setMaxResults(size);
+        after.ifPresent(last -> query.setParameter("afterInstant", last.acceptedAt())
+                .setParameter("afterMatch", last.matchId()));
+        return query.getResultList();
+    }
+
+    @Override
+    public Optional<SimulatedShot> findSimulated(UUID matchId, long acceptedStateVersion) {
+        return entities.createQuery("""
+                        select new br.com.discstrike.match.application.ShotRepository$SimulatedShot(
+                            s.id, s.status, s.acceptedAt)
+                        from ShotEntity s
+                        where s.matchId = :matchId and s.acceptedStateVersion = :version and s.kind = 'LAUNCH'""",
+                        SimulatedShot.class)
+                .setParameter("matchId", matchId)
+                .setParameter("version", acceptedStateVersion)
+                .getResultStream()
+                .findFirst();
+    }
+
+    @Override
+    public boolean failRecovery(UUID shotId) {
+        return entities.createQuery(
+                        "update ShotEntity s set s.status = :failed where s.id = :id and s.status = :accepted")
+                .setParameter("failed", ShotStatus.FAILED_RECOVERY)
+                .setParameter("id", shotId)
+                .setParameter("accepted", ShotStatus.ACCEPTED)
+                .executeUpdate() == 1;
     }
 
     private UUID roundId(UUID matchId, int number) {

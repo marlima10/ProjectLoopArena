@@ -4,6 +4,7 @@ import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.StaleMatchStateException;
+import br.com.discstrike.match.application.UnreadableMatchException;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchDeadline;
 import br.com.discstrike.match.domain.MatchEvent;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -49,8 +51,20 @@ class JpaMatchRepository implements MatchRepository {
         }
         // The guarded update of save() goes around the persistence context, which must not keep the old version.
         entities.detach(entity);
-        PhysicsDocument physics = json.readValue(entity.physicsConfig(), PhysicsDocument.class);
-        return Optional.of(entity.toDomain(physics.config(), playersOf(id), stateOf(id, entity.stateVersion())));
+        List<MatchPlayer> players = playersOf(id);
+        MatchCheckpointEntity checkpoint = findCheckpoint(id, entity.stateVersion())
+                .orElseThrow(() -> new UnreadableMatchException(id, "no checkpoint for its current version"));
+        return Optional.of(toDomain(entity, players, checkpoint));
+    }
+
+    private Match toDomain(MatchEntity entity, List<MatchPlayer> players, MatchCheckpointEntity checkpoint) {
+        try {
+            PhysicsDocument physics = json.readValue(entity.physicsConfig(), PhysicsDocument.class);
+            CheckpointDocument state = json.readValue(checkpoint.state(), CheckpointDocument.class);
+            return entity.toDomain(physics.config(), players, state.state());
+        } catch (JacksonException | IllegalArgumentException | NullPointerException exception) {
+            throw new UnreadableMatchException(checkpoint.matchId(), exception);
+        }
     }
 
     @Override
@@ -162,20 +176,19 @@ class JpaMatchRepository implements MatchRepository {
                         transition.match().id(), transition.match().stateVersion() - 1).lastSettledShotId()));
     }
 
-    private MatchState stateOf(UUID matchId, long stateVersion) {
-        return json.readValue(checkpointOf(matchId, stateVersion).state(), CheckpointDocument.class).state();
+    private MatchCheckpointEntity checkpointOf(UUID matchId, long stateVersion) {
+        return findCheckpoint(matchId, stateVersion).orElseThrow(() -> new IllegalStateException(
+                "Match " + matchId + " has no checkpoint for version " + stateVersion));
     }
 
-    private MatchCheckpointEntity checkpointOf(UUID matchId, long stateVersion) {
+    private Optional<MatchCheckpointEntity> findCheckpoint(UUID matchId, long stateVersion) {
         return entities.createQuery("""
                         select c from MatchCheckpointEntity c
                         where c.matchId = :matchId and c.stateVersion = :stateVersion""", MatchCheckpointEntity.class)
                 .setParameter("matchId", matchId)
                 .setParameter("stateVersion", stateVersion)
                 .getResultList().stream()
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Match " + matchId + " has no checkpoint for version " + stateVersion));
+                .findFirst();
     }
 
     private void persistCheckpointAndEvents(MatchTransition transition, Optional<UUID> lastSettledShot) {

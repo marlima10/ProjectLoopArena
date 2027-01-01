@@ -33,7 +33,7 @@
 - [x] 4.2 Implementar POST shots validado, commandId + hash e retorno 202 durável; testar retries/corridas.
 - [x] 4.3 Runner de ticks fora de transação e checkpoint/score/turno em commit de liquidação; persistir lançamento anulado (ADR 019).
 - [x] 4.4 Implementar timeout, intervalo de 60 s com prontidão dos dois jogadores, resultado, desistência, desconexão e novo prazo após lançamento anulado (ADRs 015, 016 e 019).
-- [ ] 4.5 Implementar GET snapshot, shot, eventos e histórico; recuperação após falha.
+- [x] 4.5 Implementar GET snapshot, shot, eventos e histórico; recuperação após falha.
 - [ ] 4.6 Validar contratos, códigos de erro, transações, restart e cobertura.
 
 ## 5. Realtime e frontend

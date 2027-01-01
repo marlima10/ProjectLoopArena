@@ -57,7 +57,7 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | ROUND_STARTED | durável | number, redSide, starterTeam |
 | MATCH_FINISHED | durável | winnerTeam nullable, endReason, roundWins |
 | PLAYER_DISCONNECTED / PLAYER_RECONNECTED | evento/status de presença | playerId público, graceDeadlineAt, conforme política |
-| MATCH_RECOVERING | status | motivo genérico e possibilidade de retry |
+| MATCH_RECOVERING | status, não gravado; por enquanto só no snapshot REST, em `simulation.status` | motivo genérico e possibilidade de retry |
 
 ### Eventos do fim de uma tentativa
 
@@ -94,7 +94,7 @@ Payloads:
 - ROUND_FINISHED: `winnerTeam`, `score`, `roundWins` e `intervalEndsAt`, nulo se a partida terminou com a rodada.
 - MATCH_FINISHED: `winnerTeam` (nulo sem vencedor), `endReason` e `roundWins`.
 
-O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`eventSeq` 1), ROUND_STARTED (2) e TURN_STARTED (3). O snapshot de MATCH_STARTED já reflete os três. O nome do jogador não entra em evento gravado, porque pode mudar.
+O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`eventSeq` 1), ROUND_STARTED (2) e TURN_STARTED (3). O snapshot de MATCH_STARTED já reflete os três; `roundReady`, `winnerTeam`, `endReason` e `simulation`, acrescentados na tarefa 4.5, são sempre nulos nele e podem faltar em eventos mais antigos. O nome do jogador não entra em evento gravado, porque pode mudar.
 
 A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST. Eventos de presença podem ser tratados como efêmeros se a política final não exigir persistência; não misturá-los com eventSeq durável sem registrar no banco.
 
@@ -129,7 +129,8 @@ Unidades no transporte: mm, mm/s, grau, grau/s. `frameSeq` monotônico por shotI
 
 - Assinar eventos e frames autorizados; durante GET snapshot, guardar eventos recebidos em buffer. Aplicar snapshot e descartar eventos com eventSeq <= lastEventSeq. Aplicar posteriores em ordem; lacuna, diferença não conciliável de stateVersion ou histórico expirado exige novo snapshot ou GET eventos.
 - Para frames, descartar shotId antigo, versões inferiores e frameSeq repetido/menor. Ignorar frames de lance já liquidado. Limitar extrapolação e congelar visual em atraso; placar oficial só de estado durável.
-- Se GET snapshot estiver em SIMULATING, usar frameSeq/shotId para iniciar interpolação ou aguardar próximos frames. A interface deve informar desconexão/recuperação, não inventar resultado.
+- GET `/matches/{matchId}/events` devolve o mesmo envelope dos eventos duráveis, sem lacunas; 410 `EVENT_HISTORY_EXPIRED` exige novo snapshot. `serverTime` é o momento em que o evento ocorreu.
+- Se GET snapshot estiver em SIMULATING, usar frameSeq/shotId para iniciar interpolação ou aguardar próximos frames. Sem frame, `discs` é nulo e `simulation` traz o estado do lançamento e o checkpoint de onde ele partiu, que não é a posição atual ([API_REST.md](API_REST.md)). A interface deve informar desconexão/recuperação, não inventar resultado.
 - Se resposta HTTP 202 se perder, reenviar mesmo commandId e mesmos dados; não criar outro comando. GET do shot confirma o estado.
 - Relógio da UI é estimado por serverTime/deadlineAt, não decrementar a autoridade do servidor. Comandos após deadline são recusados/consumidos conforme regra de timeout.
 - Testar perda, duplicação, atraso, expiração de sessão, assinatura não autorizada e recuperação entre commit e publicação. Broker interno é single-node, sem garantia de replay; REST é caminho de reconciliação.

@@ -14,6 +14,7 @@ public interface MatchRepository {
     /** Stores the new match with its players, first round, initial checkpoint and events. */
     void create(MatchTransition started);
 
+    /** @throws UnreadableMatchException if the stored state is missing or in a format this server does not know */
     Optional<Match> findById(UUID id);
 
     /**

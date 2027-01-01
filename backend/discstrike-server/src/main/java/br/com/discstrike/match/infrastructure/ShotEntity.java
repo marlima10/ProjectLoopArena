@@ -1,6 +1,7 @@
 package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.match.application.MatchReadRepository.ShotDetails;
 import br.com.discstrike.match.application.ShotRepository.AcceptedCommand;
 import br.com.discstrike.match.domain.ExpiredTurn;
 import br.com.discstrike.match.domain.LaunchRequest;
@@ -118,6 +119,11 @@ class ShotEntity {
         status = finalStatus;
         result = resultJson;
         settledAt = now;
+    }
+
+    ShotDetails toDetails(int roundNumber, long stateVersion) {
+        return new ShotDetails(id, kind, team, roundNumber, teamAttempt, status, acceptedStateVersion, stateVersion,
+                acceptedAt, settledAt, result);
     }
 
     AcceptedCommand toCommand() {

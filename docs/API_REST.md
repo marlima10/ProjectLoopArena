@@ -1,6 +1,6 @@
 # Contrato proposto — API REST v1
 
-Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. Já existem as rotas de autenticação, `/players` (exceto `/players/me/matches`) e `/rooms`, incluindo o início da partida, o aceite de lançamentos em `/matches/{matchId}/shots`, a prontidão no intervalo e a desistência. As demais rotas são propostas. Parâmetros e formatos exatos das rotas existentes estão em [openapi.json](openapi.json).
+Base `/api/v1`, JSON UTF-8, HTTPS, UUID em strings, timestamps ISO-8601 UTC. Convenção técnica em inglês e mensagem de erro em português. API interna do browser na mesma origem, sessão segura OIDC/BFF; não usar JWT em localStorage. As rotas de autenticação, `/players`, `/rooms` e `/matches` descritas aqui já existem. As da seção "Endpoints futuros" são propostas. Parâmetros e formatos exatos das rotas existentes estão em [openapi.json](openapi.json).
 
 ## Autenticação e CSRF
 
@@ -20,7 +20,7 @@ Endpoints mutáveis exigem CSRF. Cookies HttpOnly/Secure em produção, polític
 | GET | /players/me | 200 PlayerProfile (id, displayName); avatarKey fica para depois |
 | PATCH | /players/me | 200 perfil atualizado; corpo {displayName}: 1 a 32 letras, números, espaços, ponto, hífen, apóstrofo ou sublinhado |
 | GET | /players/{playerId} | 200 perfil público minimizado |
-| GET | /players/me/matches?page=0&size=20 | 200 histórico paginado, somente partidas autorizadas |
+| GET | /players/me/matches?page=0&size=20 | 200 {items, page, size, totalItems}: partidas do jogador da sessão, mais novas primeiro; page de 0 a 1000, size de 1 a 100 |
 
 ## Lobby / salas
 
@@ -62,7 +62,7 @@ Retornar código de convite somente ao proprietário no fluxo de criação/regen
 | GET | /matches/{matchId} | 200 snapshot completo autorizado, versão e seq atual |
 | POST | /matches/{matchId}/shots | 202 comando aceito com shotId; 200 duplicata aceita previamente; 409 conflito |
 | GET | /matches/{matchId}/shots/{shotId} | 200 estado ACCEPTED/SETTLED/VOIDED/FAILED_RECOVERY e resultado disponível |
-| GET | /matches/{matchId}/events?afterSeq=0&limit=100 | 200 página de eventos duráveis; lacuna expirada exige snapshot |
+| GET | /matches/{matchId}/events?afterSeq=0&limit=100 | 200 {items, lastEventSeq}: eventos duráveis depois de afterSeq, em ordem; limit de 1 a 100; 410 se faltar algum |
 | PUT | /matches/{matchId}/round-ready | 200 estado resumido; corpo {roundNumber} com a rodada encerrada; só em ROUND_INTERVAL, idempotente e sem desfazer; ambos prontos antecipam a próxima rodada |
 | POST | /matches/{matchId}/resign | 200 partida encerrada; 202 durante uma simulação; sem corpo; idempotente |
 
@@ -142,6 +142,46 @@ As duas rotas devolvem o estado resumido da partida, sem os discos:
 
 Nas duas rotas, quem não participa recebe 404 `MATCH_NOT_FOUND`.
 
+### Leituras
+
+Cada resposta vem de uma única visão do banco: `stateVersion`, `lastEventSeq`, checkpoint, lançamento e eventos são sempre do mesmo momento. Quem não participa da partida recebe o mesmo 404 `MATCH_NOT_FOUND` de uma partida inexistente, em todas as rotas de `/matches/{matchId}`.
+
+`GET /matches/{matchId}/shots/{shotId}`:
+
+```json
+{
+  "matchId":"d85a8f71-56c5-4ae9-9f0a-d2e53f28de34",
+  "shotId":"efed6d17-aaf9-44b8-895b-61132940d7b3",
+  "kind":"LAUNCH",
+  "team":"RED",
+  "roundNumber":1,
+  "attempt":1,
+  "status":"SETTLED",
+  "acceptedStateVersion":5,
+  "stateVersion":6,
+  "acceptedAt":"2026-12-30T13:59:56Z",
+  "settledAt":"2026-12-30T14:00:00Z",
+  "result":{"discs":[],"score":{"RED":5,"BLUE":0},"removedDiscIds":[],"metrics":{"distanceMm":1715,"bounces":0,"hits":0}}
+}
+```
+
+- `stateVersion` é a versão atual da partida; `acceptedStateVersion`, a criada pelo aceite. `discs` usa o formato do snapshot (vazio só no exemplo).
+- `result` só existe em lançamento `SETTLED`. `settledAt` é nulo em `ACCEPTED` e `FAILED_RECOVERY`. Um prazo esgotado tem `kind` `TIMEOUT`, sem resultado.
+- Os dois jogadores veem a mesma resposta, por isso ela não traz o `commandId`.
+- Lançamento inexistente ou de outra partida, mesmo que dos mesmos jogadores: 404 `SHOT_NOT_FOUND`.
+
+`GET /matches/{matchId}/events`: cada item usa o envelope de evento durável de [WEBSOCKET.md](WEBSOCKET.md). `lastEventSeq` é o último evento da partida; enquanto o último item for menor, peça outra página com `afterSeq` igual ao `eventSeq` dele. Pedir a partir do último evento, ou depois dele, devolve uma lista vazia. Se algum evento pedido não estiver mais guardado, a resposta é 410 `EVENT_HISTORY_EXPIRED`, nunca uma página com lacuna: busque o snapshot. Hoje nenhum evento é apagado; a retenção ainda não foi definida.
+
+`GET /players/me/matches`: inclui a partida em andamento, útil para voltar a ela. Os campos nulos aparecem só enquanto ela não termina; `winnerTeam` também é nulo sem vencedor.
+
+```json
+{"items":[{"matchId":"d85a8f71-56c5-4ae9-9f0a-d2e53f28de34","phase":"FINISHED","team":"RED",
+  "opponent":{"playerId":"7c1d9b52-1f0d-4f0e-9a57-5d0a3a6b8e21","displayName":"Bia"},
+  "roundWins":{"RED":3,"BLUE":1},"winnerTeam":"RED","endReason":"ROUNDS_WON",
+  "startedAt":"2026-12-30T14:00:00Z","endedAt":"2026-12-30T14:40:00Z"}],
+ "page":0,"size":20,"totalItems":1}
+```
+
 ### Snapshot GET (exemplo resumido)
 
 ```json
@@ -161,15 +201,47 @@ Nas duas rotas, quem não participa recebe 404 `MATCH_NOT_FOUND`.
   "shotLimitPerTeam":8,
   "score":{"RED":5,"BLUE":0},
   "roundWins":{"RED":0,"BLUE":0},
+  "roundReady":null,
   "serverTime":"2026-12-30T14:00:00Z",
   "deadlineAt":"2026-12-30T14:00:45Z",
+  "winnerTeam":null,
+  "endReason":null,
+  "simulation":null,
   "discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":1840,"yMm":635,"vxMmPerSec":0,"vyMmPerSec":0,"angleDeg":0,"spinDegPerSec":0}],
   "players":[{"playerId":"0b8e8f0a-3f0e-4c65-8a59-2f2c0f8f7a10","displayName":"Marcelo","team":"RED"},
              {"playerId":"7c1d9b52-1f0d-4f0e-9a57-5d0a3a6b8e21","displayName":"Bia","team":"BLUE"}]
 }
 ```
 
-Em SIMULATING, `shotId` e `frameSeq` identificam o snapshot efêmero mais recente, quando disponível; caso a instância esteja recuperando, declarar recuperação e disponibilizar o último checkpoint explicitamente, sem apresentar posições antigas como atuais. `deadlineAt` nulo em simulação/estado terminal; em ROUND_INTERVAL indica o fim do intervalo de 60 s, e o snapshot inclui `roundReady` por equipe. `serverTime` para estimar diferença entre relógios.
+Em SIMULATING, `shotId` é o lançamento em andamento e `discs` é nulo, porque as posições atuais não são conhecidas sem um frame. Os frames chegam com a tarefa 5.2; até lá, `frameSeq` é sempre nulo. O campo `simulation` diz como está o lançamento e de onde ele partiu:
+
+```json
+{
+  "phase":"SIMULATING",
+  "stateVersion":5,
+  "lastEventSeq":8,
+  "shotId":"efed6d17-aaf9-44b8-895b-61132940d7b3",
+  "frameSeq":null,
+  "discs":null,
+  "simulation":{
+    "status":"RECOVERING",
+    "checkpoint":{"stateVersion":5,"lastEventSeq":8,"createdAt":"2026-12-30T13:59:56Z",
+      "discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":125,"yMm":635,"vxMmPerSec":1805.1,"vyMmPerSec":0,"angleDeg":0,"spinDegPerSec":0}]}
+  }
+}
+```
+
+| `simulation.status` | Significado |
+|---|---|
+| RUNNING | O servidor está simulando o lançamento, inclusive depois de retomá-lo |
+| RECOVERING | A simulação foi perdida, por queda ou falha na gravação, e será refeita a partir do checkpoint |
+| FAILED_RECOVERY | Este servidor não consegue reproduzir o lançamento. A partida fica parada, sem resultado, à espera de recuperação manual |
+
+`checkpoint.discs` é a mesa no momento do aceite: os discos parados e, por último, o lançado, na posição e velocidade iniciais. A interface não deve mostrá-los como posição atual. A mudança de `simulation.status` não altera `stateVersion` nem gera evento.
+
+Se o estado gravado da partida não puder ser lido por esta versão do servidor, os jogadores recebem 503 `MATCH_RECOVERING` no snapshot e nos comandos; as rotas de lançamento, eventos e histórico continuam funcionando.
+
+`deadlineAt` nulo em simulação/estado terminal; em ROUND_INTERVAL indica o fim do intervalo de 60 s, e o snapshot inclui `roundReady` por equipe. `serverTime` para estimar diferença entre relógios.
 
 ## Endpoints futuros (não MVP)
 
@@ -196,7 +268,7 @@ Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace
 | 400 | MALFORMED_REQUEST, INVALID_POSITION, INVALID_PARAMETER |
 | 401 | UNAUTHENTICATED |
 | 403 | FORBIDDEN, CSRF_INVALID, NOT_A_ROOM_MEMBER, NOT_ROOM_OWNER |
-| 404 | NOT_FOUND, PLAYER_NOT_FOUND, ROOM_NOT_FOUND, MATCH_NOT_FOUND (inclui recursos privados não autorizados conforme política) |
+| 404 | NOT_FOUND, PLAYER_NOT_FOUND, ROOM_NOT_FOUND, MATCH_NOT_FOUND, SHOT_NOT_FOUND (inclui recursos privados não autorizados conforme política) |
 | 409 | WRONG_TURN, MATCH_NOT_AIMING, MATCH_NOT_IN_INTERVAL, DEADLINE_EXPIRED, STALE_MATCH_STATE, COMMAND_ID_CONFLICT, ROOM_FULL, ROOM_IN_MATCH, ROOM_NOT_PRIVATE, PLAYERS_NOT_READY, ALREADY_IN_ROOM, DISC_OVERLAP |
 | 405, 415 | METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE |
 | 410 | EVENT_HISTORY_EXPIRED (recuperar snapshot) |
