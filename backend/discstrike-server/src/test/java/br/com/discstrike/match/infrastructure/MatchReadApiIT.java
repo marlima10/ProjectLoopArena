@@ -18,6 +18,7 @@ import br.com.discstrike.match.application.MatchCoordinator;
 import br.com.discstrike.match.application.MatchDeadlines;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.MatchService;
+import br.com.discstrike.match.application.ShotPlayback;
 import br.com.discstrike.match.application.ShotRepository;
 import br.com.discstrike.match.application.ShotRunner;
 import br.com.discstrike.match.application.ShotService;
@@ -476,7 +477,8 @@ class MatchReadApiIT {
     }
 
     private ShotRunner runner(Executor executor) {
-        return new ShotRunner(coordinator, shots, attendances, rules, Clock.systemUTC(), executor);
+        return new ShotRunner(coordinator, shots, attendances, rules, Clock.systemUTC(), ShotPlayback.IMMEDIATE,
+                executor);
     }
 
     private Answer read(UUID player, String path) throws Exception {

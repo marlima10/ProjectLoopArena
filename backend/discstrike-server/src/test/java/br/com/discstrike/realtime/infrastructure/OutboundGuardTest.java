@@ -13,11 +13,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
+import org.apache.commons.logging.LogFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.broker.OrderedMessageChannelDecorator;
 import org.springframework.messaging.support.ExecutorSubscribableChannel;
 import org.springframework.messaging.support.MessageBuilder;
 
@@ -62,6 +65,34 @@ class OutboundGuardTest {
     }
 
     @Test
+    void aFrameIsDroppedWhileTheClientTakesAnEarlierMessageAndAnEventIsNot() {
+        Message<?> frame = send(SimpMessageType.MESSAGE, true);
+        queue.remove().run();
+        when(sockets.isWriting("socket")).thenReturn(true);
+        send(SimpMessageType.MESSAGE, true);
+        Message<?> event = send(SimpMessageType.MESSAGE);
+        queue.forEach(Runnable::run);
+
+        assertThat(delivered).containsExactly(frame, event);
+    }
+
+    /** With the order of the broker, a dropped message must not hold the ones behind it. */
+    @Test
+    void theMessagesAfterADroppedOneAreStillDelivered() {
+        OrderedMessageChannelDecorator.configureInterceptor(channel, true);
+        MessageChannel ordered = new OrderedMessageChannelDecorator(channel, LogFactory.getLog(getClass()));
+        when(sockets.isWriting("socket")).thenReturn(true);
+        ordered.send(message(SimpMessageType.MESSAGE, true));
+        ordered.send(message(SimpMessageType.MESSAGE, null));
+        ordered.send(message(SimpMessageType.MESSAGE, null));
+        while (!queue.isEmpty()) {
+            queue.remove().run();
+        }
+
+        assertThat(delivered).hasSize(2);
+    }
+
+    @Test
     void theEndOfTheConnectionIsStillAnnounced() {
         when(sockets.hasCurrentLogin("socket")).thenReturn(false);
 
@@ -72,11 +103,21 @@ class OutboundGuardTest {
     }
 
     private Message<?> send(SimpMessageType type) {
+        return send(type, null);
+    }
+
+    private Message<?> send(SimpMessageType type, Boolean perishable) {
+        Message<?> message = message(type, perishable);
+        channel.send(message);
+        return message;
+    }
+
+    private static Message<?> message(SimpMessageType type, Boolean perishable) {
         SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(type);
         headers.setSessionId("socket");
         headers.setDestination(ROOM_EVENTS);
-        Message<?> message = MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
-        channel.send(message);
-        return message;
+        headers.setHeader(OutboundGuard.PERISHABLE, perishable);
+        headers.setLeaveMutable(true);
+        return MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
     }
 }

@@ -140,14 +140,16 @@ public class PlayerConnections {
 
     /**
      * Membership of a room can end after the subscription was authorized, so it is checked again for each event. The
-     * players of a match never change.
+     * players of a match never change. A connection that ended receives nothing else, not even the news of its own
+     * absence.
      */
     public boolean mayReceive(String connectionId, String destination) {
-        if (Destination.parse(destination).orElse(null) instanceof RoomEvents room) {
-            Connection connection = open.get(connectionId);
-            return connection != null && mayRead(room, connection.playerId);
+        Connection connection = open.get(connectionId);
+        if (connection == null) {
+            return false;
         }
-        return true;
+        return !(Destination.parse(destination).orElse(null) instanceof RoomEvents room)
+                || mayRead(room, connection.playerId);
     }
 
     private boolean mayRead(Destination destination, UUID playerId) {

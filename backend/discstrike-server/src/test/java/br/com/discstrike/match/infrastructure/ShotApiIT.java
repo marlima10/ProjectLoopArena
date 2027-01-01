@@ -24,6 +24,7 @@ import br.com.discstrike.match.application.AttendanceRepository;
 import br.com.discstrike.match.application.MatchCoordinator;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.MatchService;
+import br.com.discstrike.match.application.ShotPlayback;
 import br.com.discstrike.match.application.ShotReceipt;
 import br.com.discstrike.match.application.ShotRepository;
 import br.com.discstrike.match.application.ShotRunner;
@@ -446,7 +447,7 @@ class ShotApiIT {
     private MatchState settle() {
         UUID shotId = jdbc.queryForObject(
                 "select id from shot where match_id = ? and status = 'ACCEPTED'", UUID.class, match.id());
-        new ShotRunner(coordinator, shots, attendances, rules, Clock.systemUTC(), Runnable::run)
+        new ShotRunner(coordinator, shots, attendances, rules, Clock.systemUTC(), ShotPlayback.IMMEDIATE, Runnable::run)
                 .start(shotId, matches.findById(match.id()).orElseThrow());
         MatchState settled = matches.findById(match.id()).orElseThrow().state();
         assertThat(settled.phase()).isEqualTo(MatchPhase.AIMING);

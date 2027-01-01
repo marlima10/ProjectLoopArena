@@ -15,10 +15,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 import org.springframework.web.socket.handler.WebSocketHandlerDecoratorFactory;
+import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 
 /**
  * Follows each socket from the handshake to its end, and ends it together with the login session that opened it:
@@ -35,11 +37,32 @@ class SocketLifecycle implements WebSocketHandlerDecoratorFactory, HttpSessionLi
 
     private final PlayerConnections connections;
     private final long readIdleMillis;
-    private final Map<String, WebSocketSession> sockets = new ConcurrentHashMap<>();
+    private final Map<String, Socket> sockets = new ConcurrentHashMap<>();
 
     SocketLifecycle(PlayerConnections connections, RealtimeProperties properties) {
         this.connections = connections;
         this.readIdleMillis = properties.readIdleLimit().toMillis();
+    }
+
+    /** Socket that tells whether something is being written to it, which takes long only if the client is slow. */
+    private static final class Socket extends WebSocketSessionDecorator {
+
+        private volatile boolean writing;
+
+        private Socket(WebSocketSession delegate) {
+            super(delegate);
+        }
+
+        /** One call at a time: Spring keeps the other messages waiting. */
+        @Override
+        public void sendMessage(WebSocketMessage<?> message) throws IOException {
+            writing = true;
+            try {
+                super.sendMessage(message);
+            } finally {
+                writing = false;
+            }
+        }
     }
 
     @Override
@@ -48,8 +71,9 @@ class SocketLifecycle implements WebSocketHandlerDecoratorFactory, HttpSessionLi
 
             @Override
             public void afterConnectionEstablished(WebSocketSession socket) throws Exception {
-                if (opened(socket)) {
-                    super.afterConnectionEstablished(socket);
+                Socket tracked = new Socket(socket);
+                if (opened(tracked)) {
+                    super.afterConnectionEstablished(tracked);
                 }
             }
 
@@ -67,6 +91,12 @@ class SocketLifecycle implements WebSocketHandlerDecoratorFactory, HttpSessionLi
         return socket != null && loginOf(socket).isCurrent();
     }
 
+    /** Whether the client still has to take an earlier message. */
+    boolean isWriting(String socketId) {
+        Socket socket = sockets.get(socketId);
+        return socket != null && socket.writing;
+    }
+
     @Override
     public void sessionDestroyed(HttpSessionEvent event) {
         closeSocketsOf(event.getSession().getId());
@@ -77,8 +107,8 @@ class SocketLifecycle implements WebSocketHandlerDecoratorFactory, HttpSessionLi
         closeSocketsOf(oldSessionId);
     }
 
-    private boolean opened(WebSocketSession socket) {
-        limitReadIdleTime(socket);
+    private boolean opened(Socket socket) {
+        limitReadIdleTime(socket.getDelegate());
         try {
             connections.open(socket.getId(), UUID.fromString(socket.getPrincipal().getName()));
         } catch (RealtimeRefusedException refused) {

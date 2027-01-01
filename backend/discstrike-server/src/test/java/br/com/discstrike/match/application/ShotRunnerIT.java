@@ -408,7 +408,7 @@ class ShotRunnerIT {
     }
 
     private ShotRunner runner(Executor executor) {
-        return new ShotRunner(coordinator, shots, attendances, rules, clock(), executor);
+        return new ShotRunner(coordinator, shots, attendances, rules, clock(), ShotPlayback.IMMEDIATE, executor);
     }
 
     private ShotSimulation simulate(Match simulating) {

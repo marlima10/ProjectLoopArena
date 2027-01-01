@@ -91,6 +91,15 @@ class RealtimeScenario {
         return login(player, Map.of("Cookie", current.cookie()));
     }
 
+    JsonNode get(Login login, String path) throws IOException, InterruptedException {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(address("http", path)).timeout(LIMIT)
+                .header("Cookie", login.cookie()).build(), BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new AssertionError(path + " answered " + response.statusCode());
+        }
+        return json.readTree(response.body());
+    }
+
     int logout(Login login) throws IOException, InterruptedException {
         return http.send(HttpRequest.newBuilder(address("http", "/api/v1/auth/logout")).timeout(LIMIT)
                 .header("Cookie", login.cookie()).header(login.csrfHeader(), login.csrfToken())

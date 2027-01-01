@@ -93,7 +93,7 @@ O usuário/equipe são inferidos da sessão. A direção de ataque é determinad
 }
 ```
 
-HTTP 202 indica comando persistido, não jogada liquidada. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta. `VOIDED` indica lançamento anulado por falha física (ADR 019): a nova tentativa exige outro commandId e a versão atual. A simulação começa logo após o aceite, então um retry pode encontrar o lançamento já liquidado ou anulado.
+HTTP 202 indica comando persistido, não jogada liquidada. A simulação corre em tempo real, então o resultado sai quando os discos param, em geral poucos segundos depois e no máximo em 30 s. Em retry, 200 traz o mesmo shotId e estado atual; payload diferente para o mesmo commandId gera 409. Resultados chegam por WS; GET snapshot/shot é fallback. Não reexecutar comando aceito em caso de perda da resposta. `VOIDED` indica lançamento anulado por falha física (ADR 019): a nova tentativa exige outro commandId e a versão atual. A simulação começa logo após o aceite, então um retry pode encontrar o lançamento já liquidado ou anulado.
 
 Detalhes do aceite:
 
@@ -213,7 +213,7 @@ Cada resposta vem de uma única visão do banco: `stateVersion`, `lastEventSeq`,
 }
 ```
 
-Em SIMULATING, `shotId` é o lançamento em andamento e `discs` é nulo, porque as posições atuais não são conhecidas sem um frame. Os frames chegam com a tarefa 5.2; até lá, `frameSeq` é sempre nulo. O campo `simulation` diz como está o lançamento e de onde ele partiu:
+Em SIMULATING, `shotId` é o lançamento em andamento, e `frameSeq` e `discs` trazem o frame mais recente dele, igual ao enviado pelo WebSocket. Os dois são nulos quando não há posição atual conhecida: antes do primeiro frame, durante uma retomada ou com a partida parada. O campo `simulation` diz como está o lançamento e de onde ele partiu:
 
 ```json
 {

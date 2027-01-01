@@ -65,6 +65,8 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         long heartbeat = properties.heartbeat().toMillis();
+        // Otherwise the threads that send could invert the events of a connection.
+        registry.setPreservePublishOrder(true);
         registry.enableSimpleBroker("/topic", "/queue")
                 .setHeartbeatValue(new long[] {heartbeat, heartbeat})
                 .setTaskScheduler(heartbeatScheduler);

@@ -10,19 +10,22 @@ import br.com.discstrike.engine.model.Side;
 import br.com.discstrike.engine.model.Team;
 import br.com.discstrike.engine.model.TeamTally;
 import br.com.discstrike.match.application.MatchView;
+import br.com.discstrike.match.application.ShotFrame;
 import br.com.discstrike.match.domain.Match;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
  * Public state of a match, in mm and degrees, for the REST API and for MATCH_STARTED.
  *
- * @param shotId shot being simulated, with its latest {@code frameSeq}; null otherwise
+ * @param shotId shot being simulated; null otherwise
+ * @param frameSeq latest frame of that shot, whose positions are in {@code discs}; null without one
  * @param roundReady null outside the interval
  * @param deadlineAt null when nobody has to act
  * @param winnerTeam null while playing or when nobody won
@@ -87,13 +90,16 @@ record MatchSnapshot(
         List<Player> players = match.players().stream()
                 .map(player -> new Player(player.playerId(), names.get(player.playerId()), player.team()))
                 .toList();
+        Optional<ShotFrame> frame = view.simulation().flatMap(MatchView.Simulation::latestFrame);
+        List<DiscState> discs = simulating ? frame.map(ShotFrame::discs).orElse(null) : round.discs();
         return new MatchSnapshot(match.id(), match.rulesetVersion(), match.physics().version(), match.stateVersion(),
-                match.lastEventSeq(), view.simulation().map(MatchView.Simulation::shotId).orElse(null), null,
+                match.lastEventSeq(), view.simulation().map(MatchView.Simulation::shotId).orElse(null),
+                frame.map(ShotFrame::frameSeq).orElse(null),
                 state.phase(), round.number(), round.turn(), round.redSide(), Tally.of(round.shotsUsed()),
                 round.shotLimit(), Tally.of(round.score()), Tally.of(state.roundWins()),
                 state.phase() == MatchPhase.ROUND_INTERVAL ? MatchProgress.Ready.of(state.readyTeams()) : null,
                 serverTime, match.deadlineAt().orElse(null), state.winner().orElse(null),
-                state.endReason().orElse(null), players, simulating ? null : Disc.listOf(round.discs()),
+                state.endReason().orElse(null), players, discs == null ? null : Disc.listOf(discs),
                 view.simulation().map(simulation -> new Simulation(
                         simulation.status(), Checkpoint.of(match, simulation.acceptedAt()))).orElse(null));
     }

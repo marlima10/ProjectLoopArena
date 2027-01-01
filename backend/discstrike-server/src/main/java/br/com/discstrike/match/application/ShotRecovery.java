@@ -2,13 +2,18 @@ package br.com.discstrike.match.application;
 
 import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.physics.PhysicsConfig;
+import br.com.discstrike.match.application.MatchView.SimulationStatus;
 import br.com.discstrike.match.application.ShotRepository.PendingShot;
 import br.com.discstrike.match.domain.Match;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Finishes the accepted shots whose simulation was lost, because the server stopped or could not store the result.
@@ -27,17 +32,23 @@ public final class ShotRecovery {
     private final MatchCoordinator coordinator;
     private final ShotRunner runner;
     private final PhysicsConfig physics;
+    private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final DueMatches<PendingShot> due;
+    /** Shots whose failure the players already know, to tell it only once. */
+    private final Set<UUID> delayed = ConcurrentHashMap.newKeySet();
 
     /** @param physics version implemented by this server */
     public ShotRecovery(
             ShotRepository shots, MatchRepository matches, MatchCoordinator coordinator, ShotRunner runner,
-            PhysicsConfig physics, Clock clock, Executor executor) {
+            PhysicsConfig physics, Clock clock, ApplicationEventPublisher events, Executor executor) {
         this.shots = shots;
         this.matches = matches;
         this.coordinator = coordinator;
         this.runner = runner;
         this.physics = physics;
+        this.clock = clock;
+        this.events = events;
         this.due = new DueMatches<>(
                 (after, limit) -> shots.findPending(clock.instant().minus(GRACE), after, limit),
                 PendingShot::matchId, this::recover, executor);
@@ -53,7 +64,13 @@ public final class ShotRecovery {
             runner.resume(pending.shotId(), checkpointOf(pending));
         } catch (UnreadableMatchException | UnrecoverableShotException exception) {
             block(pending, exception);
+        } catch (RuntimeException exception) {
+            if (delayed.add(pending.shotId())) {
+                announce(pending, SimulationStatus.RECOVERING);
+            }
+            throw exception;
         }
+        delayed.remove(pending.shotId());
     }
 
     private Match checkpointOf(PendingShot pending) {
@@ -71,8 +88,19 @@ public final class ShotRecovery {
 
     /** The shot may have been settled since it was found; then there is nothing to block. */
     private void block(PendingShot pending, RuntimeException cause) {
-        if (coordinator.runExclusively(pending.matchId(), () -> shots.failRecovery(pending.shotId()))) {
+        boolean blocked = coordinator.runExclusively(pending.matchId(), () -> {
+            boolean changed = shots.failRecovery(pending.shotId());
+            if (changed) {
+                announce(pending, SimulationStatus.FAILED_RECOVERY);
+            }
+            return changed;
+        });
+        if (blocked) {
             LOG.error("Shot {} of match {} needs manual recovery", pending.shotId(), pending.matchId(), cause);
         }
+    }
+
+    private void announce(PendingShot pending, SimulationStatus status) {
+        events.publishEvent(new ShotInterrupted(pending.matchId(), pending.shotId(), status, clock.instant()));
     }
 }

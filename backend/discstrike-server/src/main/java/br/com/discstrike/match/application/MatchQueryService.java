@@ -46,10 +46,11 @@ public class MatchQueryService {
     public MatchView snapshot(UUID matchId, UUID playerId) {
         // Before the database: a shot that ends in between must not look like an interrupted one.
         boolean simulatedHere = runner.isSimulating(matchId);
+        Optional<ShotFrame> frame = runner.latestFrame(matchId);
         requireParticipant(matchId, playerId);
         Match match = matches.findById(matchId).orElseThrow(() -> new MatchNotFoundException(matchId));
         return new MatchView(match, match.state().phase() == MatchPhase.SIMULATING
-                ? Optional.of(simulationOf(match, simulatedHere))
+                ? Optional.of(simulationOf(match, simulatedHere, frame))
                 : Optional.empty());
     }
 
@@ -88,7 +89,7 @@ public class MatchQueryService {
         }
     }
 
-    private Simulation simulationOf(Match match, boolean simulatedHere) {
+    private Simulation simulationOf(Match match, boolean simulatedHere, Optional<ShotFrame> frame) {
         SimulatedShot shot = shots.findSimulated(match.id(), match.stateVersion()).orElseThrow(() ->
                 new UnreadableMatchException(match.id(), "no shot was accepted in version " + match.stateVersion()));
         SimulationStatus status = switch (shot.status()) {
@@ -98,6 +99,8 @@ public class MatchQueryService {
             case FAILED_RECOVERY -> SimulationStatus.FAILED_RECOVERY;
             case SETTLED, VOIDED -> throw new UnreadableMatchException(match.id(), "its shot is already over");
         };
-        return new Simulation(shot.shotId(), status, shot.acceptedAt());
+        Optional<ShotFrame> current = frame.filter(latest -> status == SimulationStatus.RUNNING
+                && latest.shotId().equals(shot.shotId()) && latest.stateVersion() == match.stateVersion());
+        return new Simulation(shot.shotId(), status, shot.acceptedAt(), current);
     }
 }
