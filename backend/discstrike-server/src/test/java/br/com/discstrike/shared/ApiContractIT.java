@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -82,6 +83,12 @@ class ApiContractIT {
     }
 
     @Test
+    void theErrorPageIsNotARoute() throws Exception {
+        mockMvc.perform(get("/error")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/error").with(TestSession.of(UUID.randomUUID()))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void everyRouteNeedsASession() throws Exception {
         for (Route route : routes()) {
             mockMvc.perform(request(route.method(), route.uri()).with(csrf()))
@@ -112,6 +119,8 @@ class ApiContractIT {
         Map<RequestMappingInfo, HandlerMethod> handlers = mappings.getHandlerMethods();
         List<Route> routes = handlers.entrySet().stream()
                 .filter(entry -> entry.getValue().getBeanType().getPackageName().startsWith("br.com.discstrike"))
+                // The error page is not a route: only the container reaches it.
+                .filter(entry -> !ErrorController.class.isAssignableFrom(entry.getValue().getBeanType()))
                 .flatMap(entry -> entry.getKey().getPatternValues().stream().flatMap(path -> methods(entry.getKey())
                         .map(method -> new Route(method, path, entry.getValue()))))
                 .toList();

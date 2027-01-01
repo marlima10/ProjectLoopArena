@@ -274,6 +274,7 @@ Use `application/problem+json` (RFC 9457), com campos estáveis, sem stack trace
 | 410 | EVENT_HISTORY_EXPIRED (recuperar snapshot) |
 | 422 | Regra de domínio sem conflito de estado, se adotado; manter consistente |
 | 429 | RATE_LIMITED |
+| 500 | INTERNAL_ERROR (falha inesperada, sem detalhes; repita com o mesmo commandId) |
 | 503 | SIMULATION_BUSY, MATCH_RECOVERING |
 
 ## Convenções operacionais

@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 593 testes, 456 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 596 testes, 459 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 31/12/2026, cobre 97,8% das linhas e 91,4% dos desvios. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -106,7 +106,7 @@ Os testes também cobrem a desistência na mira, no intervalo e durante a simula
 
 ### Leituras e recuperação
 
-`ShotRecoveryIT` usa o PostgreSQL real e simula a queda com um `ShotRunner` novo, que não conhece as simulações do anterior. `ShotRecoverySchedulerIT` confere que o servidor completo retoma sozinho o lançamento deixado por outro processo. Não há teste que derrube o processo do servidor de verdade. `MatchReadApiIT` cobre as leituras pela API.
+`ShotRecoveryIT` usa o PostgreSQL real e simula a queda com um `ShotRunner` novo, que não conhece as simulações do anterior. `ShotRecoverySchedulerIT` confere que o servidor completo retoma sozinho o lançamento deixado por outro processo. `ServerProcessIT` derruba de verdade o processo do servidor e continua em outro. `MatchReadApiIT` cobre as leituras pela API.
 
 | Caso | Evidência |
 |---|---|
@@ -115,6 +115,30 @@ Os testes também cobrem a desistência na mira, no intervalo e durante a simula
 | AUTH-01 | quem não participa recebe o mesmo 404 de partida inexistente, inclusive com checkpoint ilegível; lançamento de outra partida dos mesmos jogadores não é encontrado; histórico só com as próprias partidas |
 
 Os testes também conferem que leituras feitas enquanto a partida muda nunca misturam versões, que a simulação mostra o checkpoint sem apresentá-lo como posição atual e os limites de paginação.
+
+### Validação da fase 4
+
+Conferência da tarefa 4.6, em 31/12/2026, com JDK 25.0.5.1 e PostgreSQL 18.7 via Testcontainers:
+
+| Critério | Evidência |
+|---|---|
+| API-01 | `ShotApiIT`: corpo malformado, NaN, infinito, tipos errados e valores fora dos limites. `MatchLifecycleApiIT`: prontidão malformada. `MatchReadApiIT`: paginação inválida |
+| API-02 | `ShotApiIT`: seis comandos simultâneos, um só aceito; versão mudada por outro processo responde 409 sem gravar nada |
+| API-03 | `ShotApiIT`: 202 no aceite e 200 na repetição, com o mesmo lançamento, inclusive simultânea e depois do prazo; outro corpo responde 409 |
+| INT-01 | `ServerProcessIT`, com dois processos; `ShotRecoveryIT` e `ShotRecoverySchedulerIT` para os demais casos |
+| INT-02 | `MatchReadApiIT`, sem publicação; `ServerProcessIT`, com snapshot e eventos lidos no processo novo |
+| Acesso e contrato | `ApiContractIT`: sessão e CSRF em todas as rotas e OpenAPI igual ao gerado. Quem não participa recebe 404 em `ShotApiIT`, `MatchLifecycleApiIT` e `MatchReadApiIT` |
+| Transações | Falha na gravação sem sobras no aceite (`ShotApiIT`), na liquidação (`ShotRunnerIT`), no timeout e no encerramento com a sala (`MatchLifecycleIT`) |
+
+`ServerProcessIT` **reinicia o processo**, não só o contexto Spring. Usa um PostgreSQL só dele, as configurações de produção e a API por HTTP; apenas o login é simulado, no lugar do Keycloak.
+
+1. O primeiro processo aceita dois lançamentos com 202. A liquidação de um fica aberta, esperando dentro da transação; a do outro é recusada pelo banco, e o adversário desiste (202).
+2. O processo é encerrado à força, sem rotina de parada. No banco restam só os aceites: lançamentos ACCEPTED, partidas em SIMULATING e nenhum evento ou checkpoint da liquidação.
+3. O segundo processo não reconhece a sessão antiga e liquida cada lançamento uma vez. O prazo de 45 s conta da liquidação, a repetição do comando devolve 200 com o mesmo lançamento, e a desistência encerra a outra partida e reabre a sala. Não há tentativa, checkpoint ou evento repetido, mesmo depois de novas buscas.
+
+A mesma classe confere, em um servidor real, que uma falha inesperada responde 500 `INTERNAL_ERROR` no formato documentado, sem gravar nada, e que o comando pode ser repetido. O MockMvc não mostra essa resposta. Antes da tarefa 4.6, ela vinha no formato padrão do Spring, sem `code`.
+
+Os processos separados não entram na medição do JaCoCo, por isso `ApiErrorController` aparece sem cobertura. A queda do próprio PostgreSQL e a parada normal do servidor durante uma simulação não são testadas.
 
 ### Lint
 
