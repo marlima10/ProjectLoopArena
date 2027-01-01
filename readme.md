@@ -40,16 +40,16 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
-| Servidor (`backend/discstrike-server`) | Login, perfil, salas e partidas, com lançamentos, prazos, resultados, consultas REST e recuperação após falha |
+| Servidor (`backend/discstrike-server`) | Login, perfil, salas e partidas, com lançamentos, prazos, resultados, consultas REST e recuperação após falha. WebSocket autenticado, com presença, ainda sem publicar eventos |
 | Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
 | Frontend Angular (`frontend`) | Base criada, só com a página inicial |
-| Telas do jogo e tempo real | Não iniciados |
+| Telas do jogo e publicação em tempo real | Não iniciadas |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Configurar o WebSocket/STOMP com autorização por partida (tarefa 5.1).
+Publicar os eventos duráveis e os frames da simulação pelo WebSocket (tarefa 5.2).
 
 ## Build e testes do backend
 

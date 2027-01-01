@@ -18,6 +18,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  task:
+    execution:
+      # The executors of the message broker would otherwise replace the one that runs the matches.
+      mode: force
 
 server:
   # Loopback by default: containers must set SERVER_ADDRESS explicitly.
@@ -52,6 +56,20 @@ discstrike:
       # Looks for accepted shots that lost their simulation, also right after the server starts.
       enabled: true
       interval: 1s
+  realtime:
+    # Exact origin of the browser in the WebSocket handshake.
+    allowed-origin: ${discstrike.oidc.app-base-url}
+    heartbeat: 10s
+    # A connection that sends nothing, not even heartbeats, is closed.
+    read-idle-limit: 30s
+    message-size-limit: 16KB
+    send-time-limit: 10s
+    send-buffer-limit: 256KB
+    limits:
+      connections-per-player: 10
+      subscriptions-per-connection: 10
+      # In each 10 seconds of a connection, heartbeats included.
+      frames-per-window: 60
 
 management:
   endpoints:

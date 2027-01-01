@@ -27,7 +27,7 @@ public final class TestLoginServer {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    static class HeaderLogin {
+    public static class HeaderLogin {
 
         @Bean
         FilterRegistrationBean<Filter> headerLoginFilter() {
@@ -35,6 +35,10 @@ public final class TestLoginServer {
                 HttpServletRequest http = (HttpServletRequest) request;
                 String player = http.getHeader(LOGIN_HEADER);
                 if (player != null) {
+                    if (http.getSession(false) != null) {
+                        // As the real login does.
+                        http.changeSessionId();
+                    }
                     http.getSession().setAttribute(
                             HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                             new SecurityContextImpl(TestSession.tokenOf(UUID.fromString(player))));

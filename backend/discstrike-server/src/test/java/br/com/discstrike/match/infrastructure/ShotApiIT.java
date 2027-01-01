@@ -209,7 +209,7 @@ class ShotApiIT {
         launch(red, body(command, 0, "68.5"));
 
         for (String other : List.of(body(command, 0, "68.501"), body(command, 1, "68.5"),
-                body(command, 0, "68.50001"), body(command, 0, "68.5").replace("635", "636"))) {
+                body(command, 0, "68.50001"), body(command, 0, "68.5").replace("\"yMm\": 635", "\"yMm\": 636"))) {
             assertRefused(launch(red, other), 409, "COMMAND_ID_CONFLICT", 1);
         }
         assertThat(rows("shot")).isEqualTo(1);

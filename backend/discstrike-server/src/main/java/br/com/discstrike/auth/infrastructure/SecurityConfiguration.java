@@ -28,7 +28,7 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
-                        .requestMatchers("/api/**").hasRole("PLAYER")
+                        .requestMatchers("/api/**", "/ws").hasRole("PLAYER")
                         .anyRequest().denyAll())
                 .oauth2Login(login -> login
                         .defaultSuccessUrl(oidc.appBaseUrl() + "/", true)

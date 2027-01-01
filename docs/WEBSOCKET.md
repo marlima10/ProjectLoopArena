@@ -4,21 +4,61 @@ Transporte WSS, Spring WebSocket + STOMP, usando sessão autenticada na mesma or
 
 ## Conexão e autorização
 
+O transporte, a autorização e a presença funcionam desde a tarefa 5.1. A publicação dos eventos e frames descritos abaixo fica para a tarefa 5.2.
+
 1. Autenticar por OIDC, obter sessão e `GET /api/v1/auth/csrf`.
-2. Conectar STOMP via WSS, enviando o header CSRF devolvido pelo backend no CONNECT. Verificar Origin exata permitida no handshake. Principal deriva da sessão.
-3. Autorizar cada SUBSCRIBE por membership na partida/sala e papel permitido. Negar SEND do cliente para `/topic/**`, `/queue/**` e por padrão qualquer destino não explicitado. Cliente não publica eventos oficiais.
-4. Heartbeat negociado inicial 10 s; limites de mensagens, sessões, filas, tempo de inatividade, backoff exponencial com jitter (máx. 30 s) para reconexão. Valores são metas de configuração a testar.
-5. Logout/invalidação da sessão deve encerrar inscrições; controles no cliente não substituem autenticação, autorização e validação no servidor.
+2. Abrir o WebSocket em `/ws`, na mesma origem. O handshake exige a sessão (401 sem ela) e um cabeçalho `Origin` igual à origem de `APP_BASE_URL` (403 se for outro ou faltar).
+3. Enviar o CONNECT com o cabeçalho CSRF devolvido pelo backend. O jogador vem da sessão; `login` e `passcode` são ignorados. O CONNECTED traz em `user-name` o ID do jogador. Nenhum outro frame é aceito antes do CONNECT, nem um segundo CONNECT.
+4. Assinar só os destinos da tabela abaixo, escritos exatamente assim, com o UUID em minúsculas. Curingas são recusados. Cada assinatura usa um `id` próprio na conexão; repetir a mesma não tem efeito.
+5. O cliente não publica: SEND, ACK, NACK e transações são sempre recusados. Os comandos vão por REST.
+
+### Recusas e encerramento
+
+Uma recusa chega como frame ERROR, com o código no cabeçalho `message` e o corpo no formato de erro da API REST (`application/problem+json`). **O servidor fecha a conexão em seguida**, com todas as assinaturas dela.
+
+| `code` | Motivo |
+|---|---|
+| CSRF_INVALID | Token ausente, errado ou de outra sessão no CONNECT |
+| FORBIDDEN | Destino fora do catálogo, sala ou partida de que o jogador não participa, ou tentativa de publicar. A resposta é a mesma se o recurso não existir |
+| MALFORMED_REQUEST | Frame ilegível ou fora de ordem, assinatura sem `id` ou com `id` já usado em outro destino |
+| RATE_LIMITED | Limite de frames ou de assinaturas |
+| UNAUTHENTICATED | Sessão ou conexão já encerrada |
+| INTERNAL_ERROR | Falha do servidor; tentar de novo |
+
+| Código de fechamento | Motivo |
+|---|---|
+| 1001 | Servidor parando, ou nada recebido dentro do limite |
+| 1002 | Depois de um ERROR |
+| 1008 | Logout, sessão expirada, novo login na mesma sessão ou excesso de conexões |
+| 1009 | Mensagem grande demais |
+
+Depois de 1008, conferir `GET /api/v1/auth/me` antes de reconectar. Nos demais casos, reconectar com espera exponencial e jitter, até 30 s.
+
+### Limites
+
+Valores iniciais, em `discstrike.realtime` no `application.yml`, a rever com o teste de carga:
+
+| Limite | Valor |
+|---|---|
+| Heartbeat oferecido | 10 s nos dois sentidos |
+| Silêncio do cliente | 30 s, conferidos a cada 10 s. O cliente precisa negociar e enviar heartbeat |
+| Mensagem recebida | 16 KB |
+| Conexões por jogador | 10 |
+| Assinaturas por conexão | 10 |
+| Frames recebidos por conexão | 60 a cada 10 s, com heartbeats |
+| Envio a um cliente lento | 10 s ou 256 KB em espera; depois a conexão é fechada |
+
+O tráfego do WebSocket não renova a sessão: ela expira após 30 minutos sem pedidos HTTP, e as conexões terminam com ela.
 
 ## Destinos
 
 | SUBSCRIBE | Escopo |
 |---|---|
-| /topic/rooms/{roomId}/events | Só membros autorizados da sala |
-| /topic/matches/{matchId}/events | Eventos duráveis da partida |
-| /topic/matches/{matchId}/frames | Snapshots efêmeros de simulação |
+| /topic/rooms/{roomId}/events | Só membros da sala. Quem sai deixa de receber, mesmo sem cancelar a assinatura |
+| /topic/matches/{matchId}/events | Eventos duráveis da partida, só para os dois jogadores |
+| /topic/matches/{matchId}/frames | Snapshots efêmeros de simulação, só para os dois jogadores |
 | /user/queue/notifications | Notificações da sessão/usuário |
-| /user/queue/errors | Erros de transporte relacionados ao usuário |
+| /user/queue/errors | Erros de transporte relacionados ao usuário que não encerram a conexão (ainda sem uso) |
 
 Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby público. Espectadores são futura capacidade com autorização e política próprias.
 
@@ -98,14 +138,18 @@ O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`
 
 A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST. Eventos de presença podem ser tratados como efêmeros se a política final não exigir persistência; não misturá-los com eventSeq durável sem registrar no banco.
 
-### Presença: ponto de integração
+### Presença
 
-A regra dos 60 s (ADR 016) já funciona no servidor, sem depender do STOMP. A tarefa 5.1 deve chamar `AttendanceService`:
+A regra dos 60 s (ADR 016) fica em `AttendanceService`, que não conhece o STOMP. O transporte o avisa assim:
 
-- `disconnected(matchId, playerId)` quando cair a **última** conexão do jogador com a partida. Fechar uma de duas abas não é ausência. Devolve o `graceDeadlineAt` a publicar em PLAYER_DISCONNECTED, ou vazio se a partida já acabou.
-- `reconnected(matchId, playerId)` quando ele voltar a ter uma conexão autorizada. Devolve a partida, que pode ter acabado de terminar com a vitória dele.
+- O jogador está **presente** enquanto tiver ao menos uma assinatura de `/events` ou `/frames` da partida, em qualquer aba ou aparelho. Estar conectado sem assinar a partida não conta.
+- A primeira assinatura chama `reconnected(matchId, playerId)`. Se o retorno não puder ser gravado, a assinatura é recusada com INTERNAL_ERROR e o cliente deve tentar de novo.
+- A perda da última chama `disconnected(matchId, playerId)`. Valem UNSUBSCRIBE, DISCONNECT, socket fechado, silêncio além do limite, logout e sessão expirada. Ao trocar de assinatura, crie a nova antes de cancelar a antiga.
+- Os avisos de um jogador saem na ordem em que aconteceram. Se a queda não puder ser gravada, o servidor tenta de novo a cada 5 s, até 12 vezes, a menos que o jogador volte.
+- Quem nunca assinou a partida conta como presente.
+- **Parada normal do servidor:** fechar as conexões nesse momento não conta como ausência, porque não foram os jogadores que saíram. Depois do reinício, quem não voltar continua contando como presente, como já ocorre após uma queda do processo; os prazos de 45 s e 60 s seguem valendo.
 
-As chamadas de um mesmo jogador precisam chegar na ordem em que aconteceram. Repeti-las não tem efeito, e `disconnected` repetido não reinicia a tolerância. Os dois métodos recusam quem não participa da partida e não podem ser chamados dentro de uma transação. Até o primeiro aviso, o jogador conta como presente. Os eventos PLAYER_DISCONNECTED e PLAYER_RECONNECTED não são gravados e ficam para a tarefa 5.2.
+Para a tarefa 5.2: `disconnected` devolve o `graceDeadlineAt` de PLAYER_DISCONNECTED, ou vazio se a partida já acabou, e `reconnected` devolve a partida, que pode ter acabado de terminar. Hoje o transporte ignora os dois. Esses eventos não são gravados. Publique só depois do commit: a entrega de um evento de sala consulta o banco, em outra thread, para conferir se o destinatário ainda é membro.
 
 ### Frame efêmero
 

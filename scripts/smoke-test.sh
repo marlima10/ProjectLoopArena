@@ -81,8 +81,8 @@ check_backend() {
 }
 
 check_login() {
-    compose run --rm --quiet-pull login-check || fail "o login pelo Keycloak não funcionou."
-    echo "ok  login, perfil e logout"
+    compose run --rm --quiet-pull login-check || fail "o login, o WebSocket ou o logout não funcionou."
+    echo "ok  login, perfil, WebSocket e logout"
 }
 
 cd "$ROOT"

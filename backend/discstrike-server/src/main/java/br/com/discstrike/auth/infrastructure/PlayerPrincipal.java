@@ -22,6 +22,12 @@ class PlayerPrincipal extends DefaultOidcUser {
         return playerId;
     }
 
+    /** Identifies the user in the realtime transport, which shows it to the client; the default is the provider's ID. */
+    @Override
+    public String getName() {
+        return playerId.toString();
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof PlayerPrincipal principal && playerId.equals(principal.playerId);
