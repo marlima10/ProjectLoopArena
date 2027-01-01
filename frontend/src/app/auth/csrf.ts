@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, defer, shareReplay } from 'rxjs';
 import { AuthApi, CsrfToken } from './auth-api';
 
-/** CSRF token of the session, read once. The STOMP CONNECT needs the same header. */
+/** CSRF token of the session, read once. The STOMP CONNECT sends the same header. */
 @Injectable({ providedIn: 'root' })
 export class Csrf {
   private readonly api = inject(AuthApi);

@@ -1,6 +1,9 @@
 <h1 class="visually-hidden">Partida</h1>
 
 @if (match(); as match) {
+  @if (!over()) {
+    <app-realtime-status [syncing]="store.syncing()" />
+  }
   <app-scoreboard [match]="match" />
 
   <div class="layout">
@@ -10,12 +13,20 @@
         @if (scene(); as scene) {
           <app-board [scene]="scene" (intentChange)="store.aim($event)" />
         }
-        @if (match.phase === 'SIMULATING') {
+        @if (texts()?.simulation; as message) {
           <div class="overlay">
-            <p role="status">{{ texts()?.simulation }}</p>
+            <p role="status">{{ message }}</p>
           </div>
         }
       </div>
+      @if (!over() && store.absent(); as absent) {
+        <div class="absence notice">
+          <p role="status">
+            {{ absent.displayName }} está sem conexão e perde a partida se não voltar a tempo.
+          </p>
+          <app-match-clock [deadlineAt]="absent.graceDeadlineAt" />
+        </div>
+      }
 
       @if (match.phase === 'ROUND_INTERVAL') {
         <div class="message">
@@ -53,7 +64,7 @@
         Pontos do alvo, do centro para fora: <b>5</b>, <b>3</b>, <b>2</b> e <b>1</b>. Nos discos,
         <b>V</b> é vermelho e <b>A</b> é azul.
       </p>
-      @if (match.discs; as discs) {
+      @if (match.phase !== 'SIMULATING' && match.discs; as discs) {
         <details>
           <summary>Posição dos discos ({{ discs.length }})</summary>
           <p>Distâncias do centro do disco até as bordas esquerda e superior da mesa.</p>

@@ -4,17 +4,17 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, firstValueFrom, map, of, switchMap } from 'rxjs';
 import { Session } from '../auth/session';
-import { Update } from '../core/polling';
 import { Problem, isTransient, problemOf } from '../core/problem';
+import { RealtimeStatusLine } from '../core/realtime-status';
 import { MatchApi } from '../game/state/match-api';
 import { CurrentRoom } from './current-room';
 import { inviteCodeFrom, inviteLink } from './invite-link';
-import { RoomFeed } from './room-feed';
+import { RoomFeed, RoomUpdate } from './room-feed';
 import { RoomDetail, RoomsApi } from './rooms-api';
 
 @Component({
   selector: 'app-room-page',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RealtimeStatusLine, RouterLink],
   templateUrl: './room-page.html',
   styleUrl: './room-page.css',
 })
@@ -30,12 +30,14 @@ export class RoomPage {
   private readonly playerId = inject(Session).playerId;
   private readonly roomIds = new Subject<string>();
   private readonly refresh = new Subject<void>();
+  private findingMatch = false;
 
   protected readonly room = signal<RoomDetail | null>(null);
   protected readonly feedProblem = signal<Problem | null>(null);
   protected readonly problem = signal<Problem | null>(null);
   protected readonly busy = signal(false);
   protected readonly activeMatchId = signal<string | null>(null);
+  protected readonly syncing = signal(false);
   protected readonly copied = signal<string | null>(null);
 
   private readonly receivedCode = toSignal(
@@ -120,8 +122,7 @@ export class RoomPage {
     void this.run(this.api.start(this.roomId()), ({ matchId }) => this.openMatch(matchId));
   }
 
-  /** Task 5.4 calls this for the other player when MATCH_STARTED arrives on the room events. */
-  protected openMatch(matchId: string): void {
+  private openMatch(matchId: string): void {
     void this.router.navigate(['/partidas', matchId]);
   }
 
@@ -141,18 +142,24 @@ export class RoomPage {
     this.problem.set(null);
     this.activeMatchId.set(null);
     this.copied.set(null);
+    this.syncing.set(false);
     this.roomIds.next(roomId);
   }
 
-  private receive(update: Update<RoomDetail>): void {
-    if ('problem' in update) {
+  private receive(update: RoomUpdate): void {
+    if ('syncing' in update) {
+      this.syncing.set(update.syncing);
+    } else if ('startedMatchId' in update) {
+      // Who started the match already goes there with the answer of the command; the address is the same.
+      this.openMatch(update.startedMatchId);
+    } else if ('problem' in update) {
       this.feedProblem.set(update.problem);
       if (!isTransient(update.problem)) {
         this.room.set(null);
       }
-      return;
+    } else {
+      this.show(update.value);
     }
-    this.show(update.value);
   }
 
   private show(room: RoomDetail): void {
@@ -177,9 +184,14 @@ export class RoomPage {
    * so the match in progress of this player is the one of this room.
    */
   private async findMatch(): Promise<void> {
+    if (this.findingMatch) {
+      return;
+    }
+    this.findingMatch = true;
     this.activeMatchId.set(
       await firstValueFrom(this.matches.activeMatchId().pipe(catchError(() => of(null)))),
     );
+    this.findingMatch = false;
   }
 
   private async run<T>(request: Observable<T>, done: (result: T) => void): Promise<void> {

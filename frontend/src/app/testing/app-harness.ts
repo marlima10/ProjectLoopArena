@@ -7,17 +7,20 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { App } from '../app';
 import { appConfig } from '../app.config';
+import { FakeBroker } from './fake-broker';
 import { ME } from './fixtures';
 
 const CSRF = { headerName: 'X-CSRF-TOKEN', token: 'csrf-1' };
 
-/** The whole application with its real routes and interceptors; only the server answers are simulated. */
+/** The whole application with its real routes, interceptors and STOMP client; only the server is simulated. */
 export class AppHarness {
   readonly http: HttpTestingController;
   readonly page: HTMLElement;
+  readonly broker = new FakeBroker();
   private readonly fixture: ComponentFixture<App>;
 
   constructor() {
+    this.broker.install();
     TestBed.configureTestingModule({
       providers: [appConfig.providers, provideHttpClientTesting()],
     });
@@ -70,6 +73,24 @@ export class AppHarness {
     await this.answer('GET', '/api/v1/auth/csrf', { ...CSRF, token });
   }
 
+  /** Answers the first read of a page and the one that follows its realtime subscriptions. */
+  async answerLive(url: string, body: object): Promise<void> {
+    await this.answer('GET', url, body);
+    await this.answerCsrf();
+    await this.answer('GET', url, body);
+  }
+
+  /** The same when the page already had the CSRF token or an open connection. */
+  async answerLiveAgain(url: string, body: object): Promise<void> {
+    await this.answer('GET', url, body);
+    await this.answer('GET', url, body);
+  }
+
+  async publish(destination: string, ...messages: unknown[]): Promise<void> {
+    messages.forEach((message) => this.broker.publish(destination, message));
+    await this.settle();
+  }
+
   refuse(request: TestRequest, status: number, code: string, extra: object = {}): void {
     request.flush(
       { status, code, title: code, detail: `Recusado: ${code}`, ...extra },
@@ -109,6 +130,7 @@ export class AppHarness {
   destroy(): void {
     this.fixture.destroy();
     this.page.remove();
+    vi.unstubAllGlobals();
     sessionStorage.clear();
   }
 }

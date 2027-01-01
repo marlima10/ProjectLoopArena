@@ -23,6 +23,9 @@ export interface MatchSnapshot {
   readonly matchId: string;
   readonly stateVersion: number;
   readonly lastEventSeq: number;
+  /** Shot being simulated and its latest frame, whose positions are in `discs`. */
+  readonly shotId: string | null;
+  readonly frameSeq: number | null;
   readonly phase: MatchPhase;
   readonly roundNumber: number;
   readonly turnTeam: Team | null;
@@ -38,8 +41,10 @@ export interface MatchSnapshot {
   readonly endReason: EndReason | null;
   readonly simulation: {
     readonly status: 'RUNNING' | 'RECOVERING' | 'FAILED_RECOVERY';
+    /** Table the shot started from. These are not the current positions. */
+    readonly checkpoint: { readonly discs: readonly Disc[] };
   } | null;
-  /** Null while simulating: only a frame knows the current positions. */
+  /** Null while simulating without a frame: nobody knows the current positions. */
   readonly discs: readonly Disc[] | null;
   readonly players: readonly MatchPlayer[];
 }

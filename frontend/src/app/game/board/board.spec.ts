@@ -6,7 +6,7 @@ import { BoardScene, paintBoard } from './board-painter';
 import { VIEW_HEIGHT_MM, VIEW_OFFSET_MM, VIEW_WIDTH_MM } from './table';
 
 const AIM = { team: 'RED', intent: NEUTRAL_INTENT, occupied: false, lineMm: 250 } as const;
-const SCENE: BoardScene = { redSide: 'LEFT', discs: [], aim: AIM };
+const SCENE: BoardScene = { redSide: 'LEFT', discs: [], motion: null, aim: AIM };
 const AIM_COLOR = '#313e50';
 
 describe('paintBoard', () => {
@@ -51,6 +51,7 @@ describe('paintBoard', () => {
         { ...disc, id: 'a', team: 'RED' },
         { ...disc, id: 'b', team: 'BLUE' },
       ],
+      motion: null,
       aim: null,
     });
     const texts = calls.filter(({ name }) => name === 'fillText').map(({ args }) => args[0]);
@@ -151,7 +152,7 @@ describe('Board', () => {
   });
 
   it('does nothing outside the turn of the player', async () => {
-    await show({ ...SCENE, aim: null });
+    await show({ ...SCENE, motion: null, aim: null });
     pointer('pointerdown', 60, 300);
     pointer('pointerup', 60, 300);
 
@@ -160,7 +161,7 @@ describe('Board', () => {
 
   it('describes the table in text', async () => {
     const disc = { id: 'a', team: 'BLUE', xMm: 900, yMm: 635, angleDeg: 0 } as const;
-    await show({ redSide: 'RIGHT', discs: [disc], aim: null });
+    await show({ redSide: 'RIGHT', discs: [disc], motion: null, aim: null });
 
     expect(canvas.getAttribute('aria-label')).toBe(
       'Mesa do Loop Arena. Vermelho à direita, 0 discos. Azul à esquerda, 1 disco.',
@@ -173,11 +174,37 @@ describe('Board', () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     calls.length = 0;
 
-    await show({ ...SCENE, aim: null });
+    await show({ ...SCENE, motion: null, aim: null });
     await show(SCENE);
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     expect(calls.filter(({ name }) => name === 'clearRect').length).toBeLessThanOrEqual(2);
     expect(canvas.width).toBe(1000 * devicePixelRatio);
+  });
+
+  it('follows a shot without new scenes, and stops with it', async () => {
+    const { ctx, calls } = recordingContext();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    const nextPaint = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const painted = (xMm: number) =>
+      calls.some(({ name, args }) => name === 'translate' && args[0] === xMm);
+    const disc = { id: 'a', team: 'BLUE', xMm: 900, yMm: 635, angleDeg: 0 } as const;
+    let xMm: number | null = null;
+    const motion = { discsAt: () => (xMm === null ? null : [{ ...disc, xMm }]) };
+
+    await show({ ...SCENE, aim: null, discs: [disc], motion });
+    await nextPaint();
+    expect(painted(900)).toBe(true);
+
+    xMm = 950;
+    await nextPaint();
+    await nextPaint();
+    expect(painted(950)).toBe(true);
+
+    await show({ ...SCENE, aim: null, discs: [disc], motion: null });
+    await nextPaint();
+    calls.length = 0;
+    await nextPaint();
+    expect(calls).toEqual([]);
   });
 });

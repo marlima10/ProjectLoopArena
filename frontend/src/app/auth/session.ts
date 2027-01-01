@@ -14,6 +14,7 @@ export class Session {
   private readonly currentUser = signal<CurrentUser | null>(null);
   private readonly currentStatus = signal<SessionStatus>('loading');
   private loading: Promise<void> | null = null;
+  private loggingOut = false;
 
   readonly user = this.currentUser.asReadonly();
   readonly status = this.currentStatus.asReadonly();
@@ -33,8 +34,31 @@ export class Session {
   }
 
   async logout(): Promise<void> {
-    await firstValueFrom(this.api.logout());
-    this.end();
+    this.loggingOut = true;
+    try {
+      await firstValueFrom(this.api.logout());
+      this.end();
+    } finally {
+      this.loggingOut = false;
+    }
+  }
+
+  /**
+   * Asks again after the server closed the realtime connection. When the session is over, the 401 takes the
+   * player to the login notice, as in any other request; a logout in progress closes the connection too.
+   */
+  async verify(): Promise<void> {
+    if (this.currentStatus() !== 'authenticated' || this.loggingOut) {
+      return;
+    }
+    try {
+      const user = await firstValueFrom(this.api.me());
+      if (this.currentStatus() === 'authenticated') {
+        this.currentUser.set(user);
+      }
+    } catch {
+      // The interceptor already handled the 401. Any other failure says nothing about the session.
+    }
   }
 
   end(): void {

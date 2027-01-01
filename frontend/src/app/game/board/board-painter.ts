@@ -13,10 +13,12 @@ import {
   VIEW_WIDTH_MM,
 } from './table';
 
-/** Everything the board shows. Task 5.4 can paint it once per frame with interpolated discs. */
+/** Everything the board shows. */
 export interface BoardScene {
   readonly redSide: Side;
   readonly discs: readonly Disc[];
+  /** Movement that replaces `discs` while it knows a position. Without it, the scene is still. */
+  readonly motion: { discsAt(nowMs: number): readonly Disc[] | null } | null;
   /** The disc being aimed, only during the turn of this player. */
   readonly aim: {
     readonly team: Team;
