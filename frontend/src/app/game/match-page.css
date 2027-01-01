@@ -59,6 +59,14 @@ h2 {
   border-radius: 8px;
 }
 
+.absence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-top: 10px;
+}
+
 .message {
   display: grid;
   gap: 10px;

@@ -19,14 +19,17 @@ export function turnMessage(match: MatchSnapshot, myTeam: Team | null): string {
   }
 }
 
-export function simulationMessage(match: MatchSnapshot): string {
+/** Null while the table on screen follows the shot. */
+export function simulationMessage(match: MatchSnapshot, framesLate: boolean): string | null {
   switch (match.simulation?.status) {
     case 'RECOVERING':
       return 'O servidor está retomando o lançamento. Aguarde o resultado.';
     case 'FAILED_RECOVERY':
       return 'O servidor não conseguiu retomar este lançamento. A partida está parada.';
     default:
-      return 'Os discos estão em movimento. Aguarde o resultado oficial.';
+      return framesLate
+        ? 'As posições na tela estão atrasadas. Aguarde o resultado oficial.'
+        : null;
   }
 }
 

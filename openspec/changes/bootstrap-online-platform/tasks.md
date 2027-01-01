@@ -41,7 +41,7 @@
 - [x] 5.1 Configurar WebSocket/STOMP same-origin, CSRF CONNECT, membership em SUBSCRIBE e negar SEND ao broker.
 - [x] 5.2 Publicar eventos duráveis pós-commit, inclusive SHOT_VOIDED, e frames completos limitados ~20 Hz.
 - [x] 5.3 Implementar telas login/perfil/lobby, sala/prontidão e controles Canvas com linha de mira de 250 mm configurável, sem mira automática (ADRs 014 e 017).
-- [ ] 5.4 Consumo de snapshots, interpolação, placar e relógio server-authoritative.
+- [x] 5.4 Consumo de snapshots, interpolação, placar e relógio server-authoritative.
 - [ ] 5.5 Reconexão, buffer/ordem/deduplicação, GET snapshot e retry commandId sem duplicar.
 - [ ] 5.6 Testar dois contextos de navegador, teclado/touch e autorização. Preservar simulador original.
 

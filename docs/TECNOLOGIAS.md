@@ -32,7 +32,7 @@ O anúncio oficial confirma o Spring Boot 4.2.1 em 17/12/2026. A linha 4.2 reque
 | Angular Signals | Estado da UI local; RxJS para transporte WS |
 | HTML5 Canvas 2D | Reaproveitar conceito de renderização do simulador; usar requestAnimationFrame |
 | Angular Material | Opcional para lobby, perfil e administração; identidade visual do Loop Arena |
-| STOMP.js | Cliente WebSocket/STOMP compatível |
+| STOMP.js | `@stomp/stompjs` 7.5.0, fixado no lockfile; cliente STOMP sobre WebSocket, sem outras dependências |
 | PWA | Fase futura: instalar e modo treino offline; sem cache de API privada |
 | PixiJS | Evolução visual posterior, se medições justificarem |
 

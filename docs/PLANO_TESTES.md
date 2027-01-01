@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem 67 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem 111 testes, cobre 97,0% das linhas e tem mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -60,7 +60,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 
 ### Situação da matriz
 
-O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-01, o servidor cobre a ordem e a cadência; o tratamento no cliente fica para as tarefas 5.4 e 5.5. De WS-02, falta a reconexão do cliente (tarefa 5.5).
+O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-01, o servidor cobre a ordem e a cadência; no cliente, `match-sync.spec.ts` e `shot-playback.spec.ts` cobrem ordem, repetição, lacuna e interpolação, e os testes das telas usam a biblioteca STOMP real com um servidor simulado (`testing/fake-broker.ts`). A recuperação de lacunas por eventos fica para a tarefa 5.5. De WS-02, falta a reconexão do cliente (tarefa 5.5).
 
 ### Banco de dados
 

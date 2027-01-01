@@ -13,6 +13,9 @@
 }
 
 @if (room(); as room) {
+  @if (me()) {
+    <app-realtime-status [syncing]="syncing()" />
+  }
   <section class="panel">
     <h1>{{ room.name }}</h1>
     <p class="muted">{{ room.visibility === 'PRIVATE' ? 'Sala privada' : 'Sala pública' }}</p>

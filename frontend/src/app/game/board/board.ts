@@ -16,7 +16,10 @@ import { BoardScene, paintBoard } from './board-painter';
 import { aimTowards, grabsDisc, placeAt } from './pointer-aim';
 import { VIEW_HEIGHT_MM, VIEW_WIDTH_MM, toTable } from './table';
 
-/** Table on a canvas. It repaints once per animation frame at most, and only when the scene or size changes. */
+/**
+ * Table on a canvas. It repaints once per animation frame at most, and only when the scene or size changes or while
+ * a shot is moving. The movement stays out of the change detection of Angular.
+ */
 @Component({
   selector: 'app-board',
   template: `
@@ -141,6 +144,9 @@ export class Board {
     this.nextFrame ??= requestAnimationFrame(() => {
       this.nextFrame = null;
       this.paint();
+      if (this.scene().motion) {
+        this.requestPaint();
+      }
     });
   }
 
@@ -156,6 +162,10 @@ export class Board {
       canvas.width = width;
       canvas.height = height;
     }
-    paintBoard(ctx, width, this.scene());
+    const scene = this.scene();
+    paintBoard(ctx, width, {
+      ...scene,
+      discs: scene.motion?.discsAt(performance.now()) ?? scene.discs,
+    });
   }
 }

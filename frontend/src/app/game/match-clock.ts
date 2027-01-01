@@ -1,9 +1,10 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { ServerClock } from '../core/server-clock';
 
 const TICK_MS = 250;
 
 /**
- * Estimate of the official deadline, using only the difference between two server instants.
+ * Time left until an official deadline, by the estimated clock of the server.
  * Reaching zero changes nothing here: the server decides when the time is over.
  */
 @Component({
@@ -26,10 +27,9 @@ const TICK_MS = 250;
 })
 export class MatchClock {
   readonly deadlineAt = input.required<string | null>();
-  readonly serverTime = input.required<string>();
 
+  private readonly clock = inject(ServerClock);
   private readonly secondsLeft = signal<number | null>(null);
-  private endsAt: number | null = null;
 
   protected readonly ending = computed(() => (this.secondsLeft() ?? Infinity) <= 10);
   protected readonly text = computed(() => {
@@ -47,23 +47,14 @@ export class MatchClock {
 
   constructor() {
     effect(() => {
-      const deadlineAt = this.deadlineAt();
-      const serverTime = this.serverTime();
-      this.endsAt =
-        deadlineAt === null
-          ? null
-          : performance.now() + Date.parse(deadlineAt) - Date.parse(serverTime);
-      this.tick();
+      this.tick(this.deadlineAt());
     });
-    const ticking = setInterval(() => this.tick(), TICK_MS);
+    const ticking = setInterval(() => this.tick(this.deadlineAt()), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(ticking));
   }
 
-  private tick(): void {
-    this.secondsLeft.set(
-      this.endsAt === null
-        ? null
-        : Math.max(0, Math.ceil((this.endsAt - performance.now()) / 1000)),
-    );
+  private tick(deadlineAt: string | null): void {
+    const msLeft = deadlineAt === null ? null : this.clock.msUntil(deadlineAt);
+    this.secondsLeft.set(msLeft === null ? null : Math.max(0, Math.ceil(msLeft / 1000)));
   }
 }

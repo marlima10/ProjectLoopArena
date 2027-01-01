@@ -16,7 +16,7 @@
 }
 <section class="panel round" aria-label="Rodada">
   <small>Rodada {{ match.roundNumber }} de 5</small>
-  <app-match-clock [deadlineAt]="match.deadlineAt" [serverTime]="match.serverTime" />
+  <app-match-clock [deadlineAt]="match.deadlineAt" />
   <small>
     Rodadas vencidas: vermelho {{ match.roundWins.RED }}, azul {{ match.roundWins.BLUE }}
   </small>

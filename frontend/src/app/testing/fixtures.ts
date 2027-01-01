@@ -25,6 +25,8 @@ export function matchOf(changes: Partial<MatchSnapshot> = {}): MatchSnapshot {
     matchId: MATCH_ID,
     stateVersion: 4,
     lastEventSeq: 7,
+    shotId: null,
+    frameSeq: null,
     phase: 'AIMING',
     roundNumber: 1,
     turnTeam: 'RED',

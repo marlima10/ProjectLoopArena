@@ -2,12 +2,12 @@ import { Injectable, computed, inject, linkedSignal, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject, firstValueFrom, switchMap, tap } from 'rxjs';
 import { Session } from '../../auth/session';
-import { Update } from '../../core/polling';
 import { Problem, isTransient, problemOf } from '../../core/problem';
 import { LaunchIntent, NEUTRAL_INTENT, launchPosition, looksOccupied } from './launch-intent';
 import { MatchApi, MatchProgress, ShotCommand } from './match-api';
-import { MatchFeed } from './match-feed';
+import { Absence, MatchFeed, MatchUpdate } from './match-feed';
 import { MatchSnapshot, sideOf } from './match-snapshot';
+import { ShotPlayback } from './shot-playback';
 
 export interface Notice {
   readonly text: string;
@@ -34,6 +34,10 @@ export class MatchStore {
   private readonly currentNotice = signal<Notice | null>(null);
   private readonly sentShot = signal<SentShot | null>(null);
   private readonly waiting = signal(false);
+  private readonly currentPlayback = signal<ShotPlayback | null>(null);
+  private readonly late = signal(false);
+  private readonly reading = signal(false);
+  private readonly absence = signal<Absence | null>(null);
 
   readonly snapshot = this.current.asReadonly();
   /** Why the state on screen may be old, or why there is none. */
@@ -41,6 +45,20 @@ export class MatchStore {
   readonly notice = this.currentNotice.asReadonly();
   /** A round-ready or resign request is on its way. */
   readonly busy = this.waiting.asReadonly();
+  /** Movement of the shot in progress. Its positions change on the canvas, without going through signals. */
+  readonly playback = this.currentPlayback.asReadonly();
+  /** The shot is running, but the positions on screen stopped following it. */
+  readonly framesLate = this.late.asReadonly();
+  /** The official state is being read again after a new connection or a missing event. */
+  readonly syncing = this.reading.asReadonly();
+  /** The opponent is without a connection. */
+  readonly absent = computed(() => {
+    const absence = this.absence();
+    const player = this.current()?.players.find(({ playerId }) => playerId === absence?.playerId);
+    return absence && player && player !== this.me()
+      ? { displayName: player.displayName, graceDeadlineAt: absence.graceDeadlineAt }
+      : null;
+  });
   readonly shotStatus = computed(() => this.sentShot()?.status ?? null);
 
   readonly me = computed(
@@ -110,12 +128,16 @@ export class MatchStore {
       this.settle(command, 'accepted');
     } catch (error) {
       const problem = problemOf(error);
+      // An event may have shown the result of the command before its answer was lost.
+      const pending = this.sentShot()?.command.commandId === command.commandId;
       this.settle(command, isTransient(problem) ? 'unanswered' : null);
-      this.fail(
-        isTransient(problem)
-          ? 'O servidor não confirmou o lançamento. Envie novamente: ele não será contado duas vezes.'
-          : problem.message,
-      );
+      if (!isTransient(problem)) {
+        this.fail(problem.message);
+      } else if (pending) {
+        this.fail(
+          'O servidor não confirmou o lançamento. Envie novamente: ele não será contado duas vezes.',
+        );
+      }
     }
     this.refresh.next();
   }
@@ -158,15 +180,33 @@ export class MatchStore {
     }
   }
 
-  private receive(update: Update<MatchSnapshot>): void {
-    if ('problem' in update) {
+  private receive(update: MatchUpdate): void {
+    if ('value' in update) {
+      this.show(update.value);
+    } else if ('problem' in update) {
       this.feedProblem.set(update.problem);
-      return;
+    } else if ('frame' in update) {
+      this.currentPlayback()?.add(update.frame, performance.now());
+      if (update.live) {
+        this.late.set(false);
+      }
+    } else if ('framesLate' in update) {
+      this.late.set(true);
+    } else if ('syncing' in update) {
+      this.reading.set(update.syncing);
+    } else if ('absent' in update) {
+      this.absence.set(update.absent);
+    } else if (update.present === null || update.present === this.absence()?.playerId) {
+      this.absence.set(null);
     }
+  }
+
+  /** The feed never goes back to an older state. */
+  private show(next: MatchSnapshot): void {
     this.feedProblem.set(null);
-    const next = update.value;
-    if (next.stateVersion < (this.current()?.stateVersion ?? 0)) {
-      return;
+    if (next.shotId !== (this.currentPlayback()?.shotId ?? null)) {
+      this.currentPlayback.set(next.shotId === null ? null : new ShotPlayback(next.shotId));
+      this.late.set(false);
     }
     const previousTurn = this.turn();
     this.current.set(next);
@@ -216,5 +256,9 @@ export class MatchStore {
     this.feedProblem.set(null);
     this.currentNotice.set(null);
     this.sentShot.set(null);
+    this.currentPlayback.set(null);
+    this.late.set(false);
+    this.reading.set(false);
+    this.absence.set(null);
   }
 }

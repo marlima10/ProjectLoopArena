@@ -1,10 +1,12 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { isTransient } from '../core/problem';
+import { RealtimeStatusLine } from '../core/realtime-status';
 import { CurrentRoom } from '../lobby/current-room';
 import { Board } from './board/board';
 import { BoardScene } from './board/board-painter';
 import { LaunchControls } from './controls/launch-controls';
+import { MatchClock } from './match-clock';
 import { resultReason, resultTitle, simulationMessage, turnMessage } from './match-messages';
 import { Scoreboard } from './scoreboard';
 import { AIM_LINE_MM } from './state/launch-intent';
@@ -13,7 +15,7 @@ import { TEAM_NAMES, isOver } from './state/match-snapshot';
 
 @Component({
   selector: 'app-match-page',
-  imports: [RouterLink, Board, LaunchControls, Scoreboard],
+  imports: [RouterLink, Board, LaunchControls, MatchClock, RealtimeStatusLine, Scoreboard],
   providers: [MatchStore],
   templateUrl: './match-page.html',
   styleUrl: './match-page.css',
@@ -49,7 +51,7 @@ export class MatchPage {
     return match
       ? {
           turn: turnMessage(match, team),
-          simulation: simulationMessage(match),
+          simulation: simulationMessage(match, this.store.framesLate()),
           result: resultTitle(match, team),
           reason: resultReason(match),
         }
@@ -67,7 +69,9 @@ export class MatchPage {
     const team = this.store.me()?.team;
     return {
       redSide: match.redSide,
-      discs: match.discs ?? [],
+      // Without a frame, the table is the one the shot started from, until the movement replaces it.
+      discs: match.discs ?? match.simulation?.checkpoint.discs ?? [],
+      motion: this.store.playback(),
       aim:
         team && this.store.canAim()
           ? {

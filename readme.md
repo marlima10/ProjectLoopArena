@@ -6,7 +6,7 @@
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. As telas de jogo já funcionam com a API REST. A sincronização em tempo real está em desenvolvimento.
+**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. A interface acompanha salas e partidas por WebSocket/STOMP, com placar e relógio do servidor. A reconexão automática está em desenvolvimento.
 
 ## Documentos
 
@@ -43,13 +43,13 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Servidor (`backend/discstrike-server`) | Login, perfil, salas e partidas, com lançamentos, prazos, resultados, consultas REST e recuperação após falha. WebSocket autenticado, com presença, eventos duráveis publicados após o commit e frames completos a cerca de 20 Hz |
 | Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
 | Frontend Angular (`frontend`) | Login, perfil, lobby, salas e partida com controles Canvas por mouse, toque e teclado |
-| Sincronização da interface em tempo real | A interface consulta a API REST periodicamente até a integração com STOMP |
+| Sincronização da interface em tempo real | Eventos e frames via STOMP, com snapshots REST, interpolação no Canvas e reconexão manual |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Integrar a interface aos eventos e frames do servidor, com interpolação e relógio oficial (tarefa 5.4).
+Implementar reconexão automática, recuperação de eventos e reenvio idempotente de lançamentos (tarefa 5.5).
 
 ## Build e testes do backend
 

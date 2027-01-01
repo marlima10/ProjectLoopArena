@@ -245,11 +245,30 @@ Unidades no transporte: mm, mm/s, grau, grau/s. Renderização Canvas em até 60
 - Ao receber MATCH_RECOVERING, ou se os frames pararem sem resultado, buscar o snapshot e mostrar `simulation.status`.
 - Testar perda, duplicação, atraso, expiração de sessão, assinatura não autorizada e recuperação entre commit e publicação. Broker interno é single-node, sem garantia de replay; REST é caminho de reconciliação.
 
-## Integração para a tarefa 5.4
+## Como a interface usa este protocolo
 
-1. Na sala, assinar `/topic/rooms/{roomId}/events` e depois buscar `GET /rooms/{roomId}`; aplicar eventos de `roomVersion` maior. Tratar MATCH_STARTED à parte, pelo `matchId`.
-2. Na partida, assinar `/events` e `/frames`, guardar o que chegar, buscar `GET /matches/{matchId}` e só então aplicar os eventos com `eventSeq` maior que `lastEventSeq`.
-3. Separar as mensagens de `/events` pela presença de `eventSeq`: com ele, evento durável; sem ele, aviso.
-4. Aceitar um frame só se `shotId` e `stateVersion` forem os do lançamento em andamento e `frameSeq` for maior que o último. Ao receber SHOT_SETTLED ou SHOT_VOIDED, usar os `discs` do evento e ignorar os frames daquele `shotId`.
-5. Interpolar entre dois frames pelo `tick`, com um pequeno buffer, tolerando lacunas.
-6. Placar, vez e prazo vêm só de eventos duráveis e do snapshot; o relógio usa `serverTime` e `deadlineAt`.
+Implementado na tarefa 5.4, em `frontend/src/app`. Cada aba tem uma só conexão (`core/realtime.ts`), aberta enquanto a sala ou a partida está na tela e mantida por mais 5 s na troca entre elas. A biblioteca é a `@stomp/stompjs`, com a reconexão automática dela desligada.
+
+1. Ler a sala ou a partida por REST. Só quem recebeu o estado e participa dele assina, porque uma assinatura recusada fecha a conexão inteira. O visitante de uma sala pública continua por REST, a cada 3 s.
+2. Assinar, guardar o que chegar e ler de novo. Aplicar então só os eventos com `eventSeq` maior que `lastEventSeq`, em ordem.
+3. Na sala, aplicar um evento só se `roomVersion` for a seguinte, o proprietário for o mesmo e os nomes forem conhecidos. Nos demais casos, ler a sala. MATCH_STARTED leva o jogador à partida; se ele se perder e a sala estiver `IN_MATCH`, a interface busca a partida em `GET /players/me/matches` e mostra o link.
+4. Na partida, separar as mensagens de `/events` pela presença de `eventSeq`. Lacuna, tipo desconhecido ou outra `schemaVersion` pedem um novo snapshot. Um snapshot com `lastEventSeq` menor que o atual é ignorado.
+5. Aceitar um frame só se `shotId` e `stateVersion` forem os do lançamento em andamento e `frameSeq` for maior que o último. SHOT_SETTLED e SHOT_VOIDED encerram a animação e valem os `discs` do evento.
+6. Interpolar pelo `tick`, 100 ms atrás do servidor. Sem frame novo, os discos param; nada é extrapolado. Antes do primeiro frame aparece a mesa do início do lançamento. Depois de 1 s sem frames, a tela avisa do atraso e lê o snapshot a cada 2 s, até receber um frame ou o resultado, ou até `FAILED_RECOVERY`.
+7. Estimar a hora do servidor pela mensagem com `serverTime` que chegou com menos atraso. Chegar a zero não muda nada na tela além do relógio.
+
+### Janela entre a assinatura e a leitura
+
+O servidor não confirma o SUBSCRIBE com RECEIPT, então o cliente só sabe que o enviou. Um evento pode ser gravado depois da leitura REST e publicado antes de a assinatura valer. Se outro evento vier em seguida, a lacuna em `eventSeq` o revela; se ele for o último, ou um evento de sala, nada o denuncia. Por isso a interface lê o estado mais uma vez, 1,5 s depois de assinar.
+
+**Resta para a tarefa 5.5** o caso em que o servidor demora mais do que isso para tratar a assinatura: o evento perdido só aparece com o próximo evento, comando ou leitura.
+
+### Pontos de integração da tarefa 5.5
+
+Hoje, se a conexão cair, a tela avisa e oferece o botão "Reconectar", que faz uma tentativa.
+
+- Reconexão com espera e jitter: chamar `Realtime.reconnect()` quando `status` for `lost`. As telas continuam registradas, são assinadas de novo e refazem a leitura. Toda queda já descarta o token CSRF e confere a sessão em `GET /auth/me`.
+- Lacunas: `MatchSync.incomplete` e `MatchSync.cursor` dizem quando e a partir de onde pedir `GET /matches/{matchId}/events`.
+- Repetição de leituras: `readUpdates` espera 2 s fixos entre tentativas.
+- Comandos: o reenvio com o mesmo `commandId` ainda depende do jogador.
+- Abas ocultas: o navegador pode atrasar os temporizadores e, com eles, o heartbeat do cliente; o servidor então fecha a conexão aos 30 s de silêncio. Reconectar quando a aba voltar a ficar visível.

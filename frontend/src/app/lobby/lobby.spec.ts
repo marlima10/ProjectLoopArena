@@ -1,4 +1,5 @@
 import { AppHarness } from '../testing/app-harness';
+import { FakeResizeObserver } from '../testing/canvas';
 import { MATCH_ID, ME, RIVAL, ROOM_ID, matchOf, roomOf } from '../testing/fixtures';
 import { RoomDetail } from './rooms-api';
 
@@ -25,7 +26,7 @@ describe('Lobby', () => {
 
   async function openRoom(room: RoomDetail): Promise<void> {
     await app.open(`/salas/${ROOM_ID}`);
-    await app.answer('GET', ROOM_URL, room);
+    await app.answerLive(ROOM_URL, room);
   }
 
   it('joins a public room from the list', async () => {
@@ -146,7 +147,6 @@ describe('Lobby', () => {
     expect(app.button('Iniciar partida').disabled).toBe(true);
 
     await app.click('Estou pronto');
-    await app.answerCsrf();
     const ready = await app.answer(
       'PUT',
       `${ROOM_URL}/ready`,
@@ -163,7 +163,6 @@ describe('Lobby', () => {
   it('ignores a room older than the one on screen', async () => {
     await openRoom(roomOf({ version: 5, members: [ME_READY, RIVAL_READY] }));
     await app.click('Não estou pronto');
-    await app.answerCsrf();
     await app.answer('PUT', `${ROOM_URL}/ready`, roomOf({ version: 4 }));
 
     expect(app.button('Iniciar partida').disabled).toBe(false);
@@ -186,10 +185,121 @@ describe('Lobby', () => {
     expect(app.find('main a.primary').getAttribute('href')).toBe(`/partidas/${MATCH_ID}`);
   });
 
+  describe('realtime', () => {
+    const EVENTS = `/topic/rooms/${ROOM_ID}/events`;
+    const member = (player: typeof ME | typeof RIVAL, seat: number, ready: boolean) => ({
+      playerId: player.playerId,
+      seat,
+      ready,
+    });
+    const roomEvent = (type: string, roomVersion: number, members: object[], changes = {}) => ({
+      schemaVersion: 1,
+      type,
+      roomId: ROOM_ID,
+      roomVersion,
+      serverTime: '2026-12-30T14:00:00Z',
+      payload: { member: null, status: 'OPEN', ownerPlayerId: ME.playerId, members, ...changes },
+    });
+    const withRival = (version: number, ready = false) =>
+      roomOf({
+        version,
+        members: [
+          { ...ME_READY, ready: false },
+          { ...RIVAL_READY, ready },
+        ],
+      });
+
+    it('shows the other player joining and getting ready', async () => {
+      await openRoom(roomOf());
+      expect(app.broker.destinations).toEqual([EVENTS]);
+
+      await app.publish(
+        EVENTS,
+        roomEvent('PLAYER_JOINED', 2, [member(ME, 1, false), member(RIVAL, 2, false)]),
+      );
+      // The event has no name, so the room is read again.
+      await app.answer('GET', ROOM_URL, withRival(2));
+      expect(app.text).toContain('Bia Não pronto');
+
+      await app.publish(
+        EVENTS,
+        roomEvent('READY_CHANGED', 3, [member(ME, 1, false), member(RIVAL, 2, true)]),
+        roomEvent('READY_CHANGED', 2, [member(ME, 1, false), member(RIVAL, 2, false)]),
+      );
+      expect(app.text).toContain('Bia Pronto');
+      app.http.expectNone(ROOM_URL);
+    });
+
+    it.each([
+      ['the owner changed', 2, { ownerPlayerId: RIVAL.playerId }],
+      ['a version was skipped', 4, {}],
+    ])('reads the room again when %s', async (_reason, version, changes) => {
+      await openRoom(withRival(1));
+      await app.publish(
+        EVENTS,
+        roomEvent('PLAYER_LEFT', version, [member(RIVAL, 2, false)], changes),
+      );
+
+      await app.answer('GET', ROOM_URL, withRival(version, true));
+      expect(app.text).toContain('Bia Pronto');
+    });
+
+    it('takes the guest to the match when it starts', async () => {
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+      await openRoom(roomOf({ ownerPlayerId: RIVAL.playerId, members: [RIVAL_READY, ME_READY] }));
+      await app.publish(EVENTS, {
+        schemaVersion: 1,
+        type: 'MATCH_STARTED',
+        eventId: 'e-1',
+        matchId: MATCH_ID,
+        eventSeq: 1,
+        stateVersion: 0,
+        serverTime: '2026-12-30T14:00:00Z',
+        payload: {},
+      });
+
+      expect(app.path).toBe(`/partidas/${MATCH_ID}`);
+      await app.answerLiveAgain(`/api/v1/matches/${MATCH_ID}`, matchOf());
+      // The same connection now serves only the match.
+      expect(app.broker.sockets).toHaveLength(1);
+      expect(app.broker.destinations).toEqual([
+        `/topic/matches/${MATCH_ID}/events`,
+        `/topic/matches/${MATCH_ID}/frames`,
+      ]);
+    });
+
+    it('finds the match by REST when its event was lost before the subscription', async () => {
+      await app.open(`/salas/${ROOM_ID}`);
+      await app.answer('GET', ROOM_URL, withRival(1, true));
+      await app.answerCsrf();
+      await app.answer('GET', ROOM_URL, { ...withRival(2, true), status: 'IN_MATCH' });
+      await app.answer('GET', HISTORY_URL, { items: [{ matchId: MATCH_ID, phase: 'AIMING' }] });
+
+      expect(app.find('main a.primary').getAttribute('href')).toBe(`/partidas/${MATCH_ID}`);
+    });
+
+    it('reads once more after the subscription, which the server does not confirm', async () => {
+      await openRoom(roomOf());
+      const confirmation = await vi.waitFor(() => app.http.expectOne(ROOM_URL), { timeout: 2_500 });
+      confirmation.flush(withRival(2));
+      await app.settle();
+
+      expect(app.text).toContain('Bia');
+    });
+
+    it('does not subscribe a visitor, who would be refused', async () => {
+      await app.open(`/salas/${ROOM_ID}`);
+      await app.answer('GET', ROOM_URL, roomOf({ members: [{ ...RIVAL, seat: 1, ready: false }] }));
+
+      expect(app.button('Entrar na sala').disabled).toBe(false);
+      expect(app.page.querySelector('app-realtime-status')).toBeNull();
+      expect(app.broker.sockets).toEqual([]);
+    });
+  });
+
   it('leaves the room', async () => {
     await openRoom(roomOf());
     await app.click('Sair da sala');
-    await app.answerCsrf();
     await app.answer('DELETE', `${ROOM_URL}/members/me`, null);
 
     expect(app.path).toBe('/salas');
