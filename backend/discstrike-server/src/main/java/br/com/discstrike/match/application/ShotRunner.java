@@ -8,8 +8,10 @@ import br.com.discstrike.match.domain.MatchTransition;
 import br.com.discstrike.match.domain.ShotSettlement;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
@@ -19,7 +21,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Simulates accepted shots and stores their outcome. The simulation holds neither the match nor a transaction. A
- * shot that could not be settled stays accepted in the database, to be recovered from its checkpoint.
+ * shot that could not be settled stays accepted in the database, and {@link ShotRecovery} resumes it.
  */
 @Service
 public class ShotRunner {
@@ -32,6 +34,8 @@ public class ShotRunner {
     private final MatchRules rules;
     private final Clock clock;
     private final Executor executor;
+    /** Match of each shot queued or being simulated by this process. */
+    private final Map<UUID, UUID> simulating = new ConcurrentHashMap<>();
 
     /** @param executor needs no queue limit: there is at most one pending shot per match */
     public ShotRunner(
@@ -47,17 +51,44 @@ public class ShotRunner {
     }
 
     /**
-     * Sends the shot to the executor, without waiting. It never fails, because the shot is already accepted.
+     * Sends the shot to the executor, without waiting. It never fails, because the shot is already accepted. A shot
+     * this process is already simulating is not sent again.
      *
-     * @param simulating match committed with this shot
+     * @param match committed with this shot
      */
-    public void start(UUID shotId, Match simulating) {
-        try {
-            executor.execute(() -> run(shotId, simulating));
-        } catch (RejectedExecutionException exception) {
-            LOG.error("No capacity to simulate shot {} of match {}; it stays accepted", shotId, simulating.id(),
-                    exception);
+    public void start(UUID shotId, Match match) {
+        if (simulating.putIfAbsent(shotId, match.id()) != null) {
+            return;
         }
+        try {
+            executor.execute(() -> runAccepted(shotId, match));
+        } catch (RejectedExecutionException exception) {
+            simulating.remove(shotId);
+            LOG.error("No capacity to simulate shot {} of match {}; it stays accepted", shotId, match.id(), exception);
+        }
+    }
+
+    /**
+     * Simulates again a shot whose simulation was lost, in the current thread. Does nothing if this process is
+     * already simulating it.
+     *
+     * @param match checkpoint created by this shot
+     * @throws UnrecoverableShotException if it cannot be simulated; any other failure may be temporary
+     */
+    void resume(UUID shotId, Match match) {
+        if (simulating.putIfAbsent(shotId, match.id()) != null) {
+            return;
+        }
+        try {
+            run(shotId, match);
+        } finally {
+            simulating.remove(shotId);
+        }
+    }
+
+    /** Whether a shot of the match is queued or being simulated by this process. */
+    public boolean isSimulating(UUID matchId) {
+        return simulating.containsValue(matchId);
     }
 
     /**
@@ -82,15 +113,29 @@ public class ShotRunner {
         });
     }
 
-    private void run(UUID shotId, Match simulating) {
+    private void runAccepted(UUID shotId, Match match) {
         try {
-            ShotSimulation simulation = simulating.engine(rules).simulate(simulating.state());
-            simulation.runToEnd();
-            if (settle(shotId, simulating, simulation).isEmpty()) {
-                LOG.warn("Ignored a late result of shot {} of match {}", shotId, simulating.id());
-            }
+            run(shotId, match);
         } catch (RuntimeException exception) {
-            LOG.error("Could not settle shot {} of match {}; it stays accepted", shotId, simulating.id(), exception);
+            LOG.error("Could not settle shot {} of match {}; it stays accepted", shotId, match.id(), exception);
+        } finally {
+            simulating.remove(shotId);
+        }
+    }
+
+    private void run(UUID shotId, Match match) {
+        if (settle(shotId, match, simulate(match)).isEmpty()) {
+            LOG.warn("Ignored a late result of shot {} of match {}", shotId, match.id());
+        }
+    }
+
+    private ShotSimulation simulate(Match match) {
+        try {
+            ShotSimulation simulation = match.engine(rules).simulate(match.state());
+            simulation.runToEnd();
+            return simulation;
+        } catch (RuntimeException exception) {
+            throw new UnrecoverableShotException(match.id(), exception);
         }
     }
 }

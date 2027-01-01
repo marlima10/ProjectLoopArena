@@ -71,6 +71,10 @@ A mesma transação que encerra a partida devolve a sala a OPEN (ADR 022). A mig
 
 `match_checkpoint.last_settled_shot_id` é o último lançamento com resultado até aquela versão. Um lançamento anulado ou uma transição sem lançamento mantém o anterior. A linha de `round` acompanha placar, pares extras e situação a cada transição e não muda depois que a rodada termina.
 
+### Recuperação do lançamento
+
+Um lançamento FAILED_RECOVERY mantém o comando e fica sem `result` e sem `settled_at`. A linha da partida, o checkpoint e os eventos não mudam, e a partida continua em SIMULATING na mesma `state_version`. O índice parcial `shot_pending_key` já atende a busca dos pendentes; a tarefa 4.5 não precisou de migration.
+
 ### Valores definidos na migration
 
 | Campo | Valores |
@@ -102,7 +106,7 @@ O banco também garante, mesmo com pedidos simultâneos: no máximo dois jogador
 4. Executar tick fora da transação com configuração congelada. Nenhuma linha por frame.
 5. Após estabilização, em nova transação, atualizar shot SETTLED, resultado, checkpoint, rodada, partida e eventos. Publicar após commit.
    Se a simulação não estabilizar (ADR 019), marcar o shot VOIDED na mesma transação que restaura o checkpoint anterior, devolve a tentativa e define novo deadline; se já houver VOIDED nessa tentativa, encerrar a partida com `end_reason` PHYSICS_FAILURE e sem vencedor.
-6. Restart: procurar agregados em SIMULATING e lançamento ACCEPTED sem liquidação. Reconstituir a partir do checkpoint anterior e comando aceito usando a mesma versão da engine/config. Se incompatível, bloquear e sinalizar recuperação, sem inventar resultado. Reenvio de eventos em caso de falha é deduplicado pelo consumidor.
+6. Restart: procurar agregados em SIMULATING e lançamento ACCEPTED sem liquidação. Reconstituir a partir do checkpoint anterior e comando aceito usando a mesma versão da engine/config. Se incompatível, marcar o shot FAILED_RECOVERY e sinalizar recuperação, sem inventar resultado. Reenvio de eventos em caso de falha é deduplicado pelo consumidor.
 
 No início de toda partida e transição de rodada, criar checkpoint estável, inclusive quando não houve lançamento. Timeouts também são comandos/eventos duráveis, sem posição/velocidade. Não usar representação financeira ou pontos do frontend.
 

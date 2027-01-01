@@ -45,6 +45,10 @@ class MatchCheckpointEntity {
         this.createdAt = createdAt;
     }
 
+    UUID matchId() {
+        return matchId;
+    }
+
     UUID lastSettledShotId() {
         return lastSettledShotId;
     }

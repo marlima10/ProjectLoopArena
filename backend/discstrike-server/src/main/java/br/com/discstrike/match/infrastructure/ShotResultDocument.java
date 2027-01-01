@@ -12,6 +12,12 @@ record ShotResultDocument(
 
     private static final int CURRENT_SCHEMA = 1;
 
+    ShotResultDocument {
+        if (schemaVersion != CURRENT_SCHEMA) {
+            throw new IllegalArgumentException("Unsupported schema version: " + schemaVersion);
+        }
+    }
+
     /** What happened to the launched disc. */
     record Metrics(double distanceMm, int bounces, int hits) {
 

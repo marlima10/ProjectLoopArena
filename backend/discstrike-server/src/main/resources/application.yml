@@ -48,6 +48,10 @@ discstrike:
       # The interval delays the reaction to a deadline, never the deadline itself.
       enabled: true
       interval: 250ms
+    shot-recovery:
+      # Looks for accepted shots that lost their simulation, also right after the server starts.
+      enabled: true
+      interval: 1s
 
 management:
   endpoints:

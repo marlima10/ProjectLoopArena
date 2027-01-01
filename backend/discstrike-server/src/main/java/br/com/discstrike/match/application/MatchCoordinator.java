@@ -6,6 +6,7 @@ import br.com.discstrike.match.domain.MatchTransition;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -40,7 +41,15 @@ public class MatchCoordinator {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("A match cannot be coordinated inside another transaction");
         }
-        return locks.runExclusively(matchId, () -> transaction.execute(_ -> decide(matchId, decision)));
+        return runExclusively(matchId, () -> decide(matchId, decision));
+    }
+
+    /**
+     * Waits for the turn of the match without reading it, for actions that do not depend on its state or cannot read
+     * it. The action has its own transaction and must not change the official state.
+     */
+    <T> T runExclusively(UUID matchId, Supplier<T> action) {
+        return locks.runExclusively(matchId, () -> transaction.execute(_ -> action.get()));
     }
 
     private Optional<MatchTransition> decide(UUID matchId, Function<Match, Optional<MatchTransition>> decision) {

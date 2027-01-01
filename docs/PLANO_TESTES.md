@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 550 testes, 413 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 593 testes, 456 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -103,6 +103,18 @@ AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, se
 Para a ADR 024, `MatchLifecycleIT` entrega os sinais de prazo e de ausência nas duas ordens, e depois os repete, com o fim do turno e o do intervalo 1 µs antes, no mesmo instante e 1 µs depois do abandono. Cobre também o timeout que já encerra a partida, a ausência dupla antes e no instante conclusivo, o retorno que decide a partida depois de um prazo vencido, a desistência com os dois vencidos e sinais simultâneos. Durante a simulação, cobre desistência seguida de retorno, retorno seguido de desistência e o lançamento que encerra a partida. `AttendanceTest` confere o instante conclusivo e essas ordens sem banco.
 
 Os testes também cobrem a desistência na mira, no intervalo e durante a simulação, simultânea e repetida, a precedência do lançamento que encerra a partida (ADR 023) e a sala reaberta com os mesmos jogadores, proprietário e convite (ADR 022).
+
+### Leituras e recuperação
+
+`ShotRecoveryIT` usa o PostgreSQL real e simula a queda com um `ShotRunner` novo, que não conhece as simulações do anterior. `ShotRecoverySchedulerIT` confere que o servidor completo retoma sozinho o lançamento deixado por outro processo. Não há teste que derrube o processo do servidor de verdade. `MatchReadApiIT` cobre as leituras pela API.
+
+| Caso | Evidência |
+|---|---|
+| INT-01 | lançamento aceito e não simulado é liquidado uma só vez, com o mesmo resultado da simulação original e prazo contado da liquidação; recuperações repetidas ou simultâneas têm um efeito; lançamento em simulação não é refeito; falha na gravação sem sobras e nova tentativa; física, regras ou checkpoint incompatível, ausente ou de outra versão vira FAILED_RECOVERY sem resultado e sem mudar a partida, e não impede as outras; desistência gravada antes da queda vale depois do lançamento |
+| INT-02 | sem nenhuma publicação, snapshot e eventos depois do último visto chegam à mesma versão, sequência e mesa; eventos em ordem, em páginas e sem lacuna, com 410 se faltar algum |
+| AUTH-01 | quem não participa recebe o mesmo 404 de partida inexistente, inclusive com checkpoint ilegível; lançamento de outra partida dos mesmos jogadores não é encontrado; histórico só com as próprias partidas |
+
+Os testes também conferem que leituras feitas enquanto a partida muda nunca misturam versões, que a simulação mostra o checkpoint sem apresentá-lo como posição atual e os limites de paginação.
 
 ### Lint
 

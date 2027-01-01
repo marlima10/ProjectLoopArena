@@ -1,5 +1,6 @@
 package br.com.discstrike.match.infrastructure;
 
+import br.com.discstrike.match.application.MatchReadRepository.StoredEvent;
 import br.com.discstrike.match.domain.Match;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +11,7 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** The payload schema version keeps the database default, 1. */
+/** New events keep the payload schema version of the database default, 1. */
 @Entity
 @Table(name = "match_event")
 class MatchEventEntity {
@@ -25,6 +26,8 @@ class MatchEventEntity {
     private long stateVersion;
     @Column(name = "event_type", nullable = false)
     private String eventType;
+    @Column(name = "schema_version", insertable = false, updatable = false)
+    private short schemaVersion;
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
     private String payload;
@@ -43,5 +46,9 @@ class MatchEventEntity {
         this.eventType = eventType;
         payload = payloadJson;
         this.occurredAt = occurredAt;
+    }
+
+    StoredEvent toStored() {
+        return new StoredEvent(id, eventSeq, stateVersion, eventType, schemaVersion, payload, occurredAt);
     }
 }

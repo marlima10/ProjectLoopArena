@@ -1,9 +1,17 @@
 package br.com.discstrike.match.infrastructure;
 
+import br.com.discstrike.match.application.EventHistoryExpiredException;
 import br.com.discstrike.match.application.MatchNotFoundException;
+import br.com.discstrike.match.application.MatchQueryService;
+import br.com.discstrike.match.application.ShotNotFoundException;
 import br.com.discstrike.match.application.StaleMatchStateException;
+import br.com.discstrike.match.application.UnreadableMatchException;
 import br.com.discstrike.match.domain.MatchRefusedException;
 import br.com.discstrike.shared.ApiProblem;
+import br.com.discstrike.shared.CurrentPlayerId;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,8 +20,39 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 class MatchProblemHandler {
 
+    private static final Logger LOG = LoggerFactory.getLogger(MatchProblemHandler.class);
+
+    private final MatchQueryService queries;
+
+    MatchProblemHandler(MatchQueryService queries) {
+        this.queries = queries;
+    }
+
+    /** Commands read the match before knowing who asks, so its existence is only revealed to its players here. */
     @ExceptionHandler
-    ProblemDetail notFound(MatchNotFoundException exception) {
+    ProblemDetail unreadable(UnreadableMatchException exception, @CurrentPlayerId UUID playerId) {
+        if (!queries.isParticipant(exception.matchId(), playerId)) {
+            return matchNotFound();
+        }
+        LOG.error("A player asked for a match that needs manual recovery", exception);
+        return ApiProblem.of(HttpStatus.SERVICE_UNAVAILABLE, "MATCH_RECOVERING", "Partida em recuperação",
+                "O servidor ainda não consegue abrir esta partida. Tente novamente mais tarde.");
+    }
+
+    @ExceptionHandler(ShotNotFoundException.class)
+    ProblemDetail shotNotFound() {
+        return ApiProblem.of(HttpStatus.NOT_FOUND, "SHOT_NOT_FOUND", "Lançamento não encontrado",
+                "Este lançamento não existe nesta partida.");
+    }
+
+    @ExceptionHandler(EventHistoryExpiredException.class)
+    ProblemDetail eventHistoryExpired() {
+        return ApiProblem.of(HttpStatus.GONE, "EVENT_HISTORY_EXPIRED", "Histórico indisponível",
+                "Parte dos eventos pedidos não está mais guardada. Busque o estado atual da partida.");
+    }
+
+    @ExceptionHandler(MatchNotFoundException.class)
+    ProblemDetail matchNotFound() {
         return ApiProblem.of(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND", "Partida não encontrada",
                 "Esta partida não existe ou você não participa dela.");
     }
