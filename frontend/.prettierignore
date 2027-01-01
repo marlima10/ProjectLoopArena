@@ -1,4 +1,5 @@
 dist/
 coverage/
 .angular/
+e2e/results/
 package-lock.json

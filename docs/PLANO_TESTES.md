@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem 111 testes, cobre 97,0% das linhas e tem mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem 165 testes, sem contar os de navegador, cobre 97,7% das linhas e tem mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -60,7 +60,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 
 ### Situação da matriz
 
-O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-01, o servidor cobre a ordem e a cadência; no cliente, `match-sync.spec.ts` e `shot-playback.spec.ts` cobrem ordem, repetição, lacuna e interpolação, e os testes das telas usam a biblioteca STOMP real com um servidor simulado (`testing/fake-broker.ts`). `match-feed.spec.ts` cobre a recuperação de lacunas por eventos, com páginas, histórico expirado, lacunas simultâneas e respostas atrasadas. De WS-02, no cliente, `realtime.spec.ts` cobre espera, sessão encerrada, logout e conexão anterior, e `match-store.spec.ts`, a repetição do lançamento sem duplicar. Os dois navegadores com o servidor real ficam para a tarefa 5.6.
+O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-01, o servidor cobre a ordem e a cadência; no cliente, `match-sync.spec.ts` e `shot-playback.spec.ts` cobrem ordem, repetição, lacuna e interpolação, e os testes das telas usam a biblioteca STOMP real com um servidor simulado (`testing/fake-broker.ts`). `match-feed.spec.ts` cobre a recuperação de lacunas por eventos, com páginas, histórico expirado, lacunas simultâneas e respostas atrasadas. De WS-02, no cliente, `realtime.spec.ts` cobre espera, sessão encerrada, logout e conexão anterior, e `match-store.spec.ts`, a repetição do lançamento sem duplicar. Os dois navegadores com o servidor real estão em [Dois navegadores](#dois-navegadores).
 
 ### Banco de dados
 
@@ -156,7 +156,46 @@ Os testes do Angular (tarefa 5.3) abrem a aplicação inteira, com rotas e inter
 - o lançamento leva só a intenção, com `commandId` e `expectedStateVersion`, e uma resposta perdida repete o mesmo comando;
 - arrastar mira sem lançar, e o canvas é pintado no máximo uma vez por quadro.
 
-O jsdom não tem canvas: os testes conferem as chamadas de desenho, não a imagem. A execução automática com dois navegadores fica para a tarefa 5.6.
+O jsdom não tem canvas: os testes conferem as chamadas de desenho, não a imagem. A imagem real da mira é conferida em [Dois navegadores](#dois-navegadores).
+
+### Dois navegadores
+
+Os testes Playwright da tarefa 5.6, em `frontend/e2e`, usam a interface, o servidor, o PostgreSQL e o Keycloak reais. Cada jogador entra pelo Keycloak em um contexto de navegador próprio, sem nada em comum com os outros.
+
+Com o Docker Desktop aberto, na pasta `frontend`:
+
+```powershell
+npm ci
+npx playwright install chromium   # só na primeira vez ou ao mudar a versão do Playwright
+npm run e2e
+npm run e2e -- --repeat-each 3    # repete tudo, para procurar instabilidade
+npm run e2e -- reconnection       # só um arquivo
+```
+
+O comando cria as imagens e sobe um projeto Compose só dele, com portas livres, senhas aleatórias, volumes próprios e um realm derivado do de desenvolvimento, com jogadores de teste. Não usa o `.env` nem o ambiente local. No final remove contêineres, volumes, redes, imagens e o diretório temporário; uma etapa que falhe não impede as outras, e o comando termina com erro. Se o processo for morto à força, procure o projeto `discstrike-e2e-<número>` com `docker compose ls --all`.
+
+São três trabalhadores em paralelo, cada um com os seus jogadores, e nenhuma nova tentativa automática. Não são gravados trace, vídeo, captura de tela, conteúdo da página nem sessão. Os registros do servidor, do Keycloak e do PostgreSQL ficam em `frontend/e2e/results/services.log`, fora do Git e sem valores de códigos e tokens; o do nginx não é guardado, porque seus endereços levam códigos de login.
+
+| Caso | Evidência |
+|---|---|
+| E2E-01 | `match.e2e.ts`: sala privada criada pela interface, entrada pelo convite, prontidão e início; os dois chegam à partida sozinhos, com o mesmo estado e cookies de sessão diferentes |
+| E2E-02 | `match.e2e.ts`: um lançamento de cada jogador, com 5 e 3 pontos previstos pelas regras; versão, discos e placar iguais nos dois snapshots, nos eventos entregues a cada navegador e na tela; frames nos dois; desistência com o mesmo resultado |
+| E2E-03 | `input.e2e.ts`: um jogador usa só o teclado (Tab, setas e Enter); o outro, só o toque, em uma tela de celular emulada: toca para posicionar, arrasta para mirar sem lançar e toca no botão. Precisão de um pixel, comando igual aos controles e página sem rolagem lateral |
+| E2E-05 | `match.e2e.ts`: valores neutros, nenhum botão de mira automática e, nos pixels do canvas, uma linha até 250 mm só para quem joga |
+| WS-02 | `reconnection.e2e.ts`: queda e volta durante e depois do lançamento. O adversário vê o aviso de ausência surgir e sumir; quem voltou mostra o estado oficial, e o comando seguinte dele usa a versão oficial. A partida continua |
+| API-03 | `reconnection.e2e.ts`: o servidor aceita o primeiro envio (202), mas o navegador perde a resposta e as notícias da partida. "Enviar novamente" manda o mesmo corpo e recebe 200 com o mesmo `shotId`, com o lançamento ainda em simulação e já liquidado. Há um só SHOT_STARTED e um só SHOT_SETTLED |
+| AUTH-01 e AUTH-03 | `access.e2e.ts`: visitante recebe 401 e o convite para entrar; terceiro autenticado recebe, para sala e partida, o mesmo 404 de um recurso inexistente, em leituras e comandos. Assinatura de `/events` e `/frames` recusada com FORBIDDEN, e handshake recusado sem sessão. Um participante, com o mesmo cliente, recebe a mensagem |
+
+Resultado de 01/01/2027, em Windows 11 com Docker 29.10.2, Node 24.19.0, Playwright 1.66.1 e Chromium 161: 13 testes, 39 de 39 execuções aprovadas com `--repeat-each 3`, em 1,4 minuto com as camadas das imagens em cache. Para conferir que a suíte detecta o erro, uma cópia temporária da interface que criava um comando novo no reenvio foi testada, e os dois casos de API-03 falharam (409 em vez de 200).
+
+Limitações:
+
+- Só Chromium. Celular e toque são emulados; não houve teste em aparelho, Firefox, Safari nem com leitor de tela.
+- A queda é feita no navegador: o modo offline do Chromium barra os pedidos e os dois lados do WebSocket são fechados. O servidor percebe na hora; a rede que some sem fechar a conexão está em `SilentConnectionIT`.
+- A ausência dura poucos segundos. O limite de 60 s e o de 45 s por turno são testados com relógio controlado no servidor (RULE-08, RULE-10 e RULE-11).
+- A partida não é jogada até a terceira vitória nem passa pelo intervalo.
+- No Chromium emulado, soltar o dedo ainda em movimento faz o toque seguinte, se vier em menos de 1 s, só interromper o impulso, sem clicar. Acontece também em uma página sem o jogo; por isso o teste para o dedo 200 ms antes de soltar. Vale observar em um aparelho real.
+- A suíte ainda não roda no CI.
 
 ### Validação da fase 4
 
@@ -201,4 +240,4 @@ As metas devem ser revisadas após baseline. Não prometer número de usuários 
 
 Backend (após bootstrap): `./mvnw test` para unitários; `./mvnw verify` para integração/quality; Windows `mvnw.cmd`. Testes com Docker/Testcontainers requerem daemon disponível. Testes que precisam de DB não devem usar banco de produção ou H2 como substituição de verificação PostgreSQL. Use relógio injetável/fake scheduler para não esperar 45 s/180 s. Evite flakiness por sleep e use awaits/latches com timeout.
 
-Frontend: `npm ci`, `npm run test:ci`, `npm run build`, `npm run e2e` após criar scripts. Pipeline executa lint, testes, cobertura, validação de contratos, análise de segurança e artefatos. Failure impede merge; não desative testes para entregar.
+Frontend: `npm ci`, `npm run test:ci`, `npm run build` e `npm run e2e` ([Dois navegadores](#dois-navegadores)). Pipeline executa lint, testes, cobertura, validação de contratos, análise de segurança e artefatos. Failure impede merge; não desative testes para entregar.
