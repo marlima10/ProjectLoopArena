@@ -36,8 +36,14 @@ public record Attendance(Map<Team, Instant> resignedAt, Map<Team, Instant> disco
         return disconnectedAt.containsKey(team) ? this : withAbsence(team, Optional.of(now));
     }
 
-    /** Coming back too late does not undo the absence, even if the match could not end yet. */
+    /**
+     * Coming back too late does not undo the absence, even if the match could not end yet. After a resignation the
+     * return decides nothing: the absence is kept, as it shows that the other one was not conclusive at that time.
+     */
     public Attendance reconnect(Team team, Instant now) {
+        if (!resignedAt.isEmpty()) {
+            return this;
+        }
         return returnDeadline(team).filter(now::isBefore).isPresent() ? withAbsence(team, Optional.empty()) : this;
     }
 
@@ -54,6 +60,17 @@ public record Attendance(Map<Team, Instant> resignedAt, Map<Team, Instant> disco
         boolean absentFirst = absence.isPresent()
                 && resignation.filter(resigned -> resigned.at().isBefore(absence.get().at())).isEmpty();
         return absentFirst ? absence : resignation;
+    }
+
+    /**
+     * What ends the match after a change made now. If nothing did before the change, it was decided now: the opponent
+     * who comes back in time wins at that moment, not when the tolerance of who left first ended.
+     */
+    public Optional<Departure> departureAfter(Attendance before, Instant now) {
+        Optional<Departure> departure = departure(now);
+        return before.departure(now).isPresent()
+                ? departure
+                : departure.map(decided -> decided.decidedAt(now));
     }
 
     private Optional<Departure> absence(Instant now) {

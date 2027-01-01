@@ -2,8 +2,8 @@ package br.com.discstrike.match.application;
 
 import br.com.discstrike.engine.match.MatchPhase;
 import br.com.discstrike.engine.model.Team;
-import br.com.discstrike.engine.rules.MatchRules;
 import br.com.discstrike.match.domain.Attendance;
+import br.com.discstrike.match.domain.Departure;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchTransition;
 import java.time.Clock;
@@ -26,14 +26,14 @@ public class AttendanceService {
 
     private final MatchCoordinator coordinator;
     private final AttendanceRepository attendances;
-    private final MatchRules rules;
+    private final DeadlinePolicy deadlines;
     private final Clock clock;
 
     public AttendanceService(
-            MatchCoordinator coordinator, AttendanceRepository attendances, MatchRules rules, Clock clock) {
+            MatchCoordinator coordinator, AttendanceRepository attendances, DeadlinePolicy deadlines, Clock clock) {
         this.coordinator = coordinator;
         this.attendances = attendances;
-        this.rules = rules;
+        this.deadlines = deadlines;
         this.clock = clock;
     }
 
@@ -71,16 +71,24 @@ public class AttendanceService {
         return change(matchId, playerId, Attendance::reconnect);
     }
 
-    /** Ends the match if the absences already decided it. */
+    /**
+     * Ends the match if the absences already decided it, after applying a deadline that was over before them.
+     *
+     * @return the last transition; empty if there was nothing to do
+     */
     Optional<MatchTransition> applyAbsences(UUID matchId) {
-        return coordinator.coordinate(matchId, match -> match.isOver()
-                ? Optional.empty()
-                : endIfDecided(match, attendances.find(matchId), clock.instant()));
+        Optional<MatchTransition> applied = coordinator.coordinate(matchId, match -> {
+            Instant now = clock.instant();
+            return match.isOver()
+                    ? Optional.empty()
+                    : endIfDecided(match, attendances.find(matchId).departure(now), now);
+        });
+        return isOnlyTheDeadline(applied) ? applyAbsences(matchId).or(() -> applied) : applied;
     }
 
     private Match change(UUID matchId, UUID playerId, Change change) {
         AtomicReference<Match> unchanged = new AtomicReference<>();
-        return coordinator.coordinate(matchId, match -> {
+        Optional<MatchTransition> applied = coordinator.coordinate(matchId, match -> {
             Team team = match.teamOf(playerId).orElseThrow(() -> new MatchNotFoundException(matchId));
             unchanged.set(match);
             if (match.isOver()) {
@@ -92,13 +100,21 @@ public class AttendanceService {
             if (!after.equals(before)) {
                 attendances.save(matchId, after);
             }
-            return endIfDecided(match, after, now);
-        }).map(MatchTransition::match).orElseGet(unchanged::get);
+            return endIfDecided(match, after.departureAfter(before, now), now);
+        });
+        return isOnlyTheDeadline(applied)
+                ? change(matchId, playerId, (attendance, _, _) -> attendance)
+                : applied.map(MatchTransition::match).orElseGet(unchanged::get);
     }
 
-    private Optional<MatchTransition> endIfDecided(Match match, Attendance attendance, Instant now) {
+    /** The absence still has to be evaluated, in the match that follows the deadline. */
+    private static boolean isOnlyTheDeadline(Optional<MatchTransition> applied) {
+        return applied.filter(transition -> !transition.match().isOver()).isPresent();
+    }
+
+    private Optional<MatchTransition> endIfDecided(Match match, Optional<Departure> departure, Instant now) {
         return match.state().phase() == MatchPhase.SIMULATING
                 ? Optional.empty()
-                : attendance.departure(now).map(departure -> match.end(departure, rules, now));
+                : departure.map(decided -> deadlines.depart(match, decided, now));
     }
 }

@@ -220,6 +220,10 @@ public record Match(
         return deadline().filter(deadline::equals).isPresent() && !now.isBefore(deadline.at());
     }
 
+    public boolean hasDeadlineBefore(Instant instant) {
+        return deadlineAt.filter(deadline -> deadline.isBefore(instant)).isPresent();
+    }
+
     public UUID playerOf(Team team) {
         return players.stream().filter(player -> player.team() == team).findFirst().orElseThrow().playerId();
     }

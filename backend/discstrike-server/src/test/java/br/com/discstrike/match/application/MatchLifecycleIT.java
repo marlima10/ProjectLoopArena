@@ -43,6 +43,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -467,6 +470,8 @@ class MatchLifecycleIT {
     void aPlayerWhoDoesNotComeBackLosesOnce() throws Exception {
         startAMatch();
         attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        now = START.plusSeconds(30);
+        launch(Team.RED, WEAKEST, 0);
         now = START.plusSeconds(60);
 
         together(Collections.nCopies(4, () -> {
@@ -476,7 +481,8 @@ class MatchLifecycleIT {
         attendance().reconnected(match.id(), match.playerOf(Team.RED));
 
         assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
-        assertThat(events()).containsExactly("4 1 MATCH_FINISHED");
+        assertThat(events()).containsExactly(
+                "4 1 SHOT_STARTED", "5 2 SHOT_SETTLED", "6 2 TURN_STARTED", "7 3 MATCH_FINISHED");
         assertRoomReopened();
     }
 
@@ -615,6 +621,233 @@ class MatchLifecycleIT {
         assertThat(roundRow(1)).isEqualTo("FINISHED 5-0 winner RED");
     }
 
+    // Absence and deadline both over (ADR 024). The turn is of blue, whose timeout ends the round won by red.
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aTurnThatEndedBeforeTheAbsenceIsLostAndThenTheMatchEnds(boolean absenceSignalFirst) {
+        startWithBlueTurnEndingAt(START.plusSeconds(60).minusNanos(1_000));
+        now = START.plusSeconds(65);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(shotRows()).containsExactly("RED 1 LAUNCH SETTLED v1 filled", "BLUE 1 TIMEOUT SETTLED v3 empty");
+        assertThat(roundRow(1)).isEqualTo("FINISHED 5-0 winner RED");
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(events()).endsWith(
+                "6 2 TURN_STARTED", "7 3 TURN_EXPIRED", "8 3 ROUND_FINISHED", "9 4 MATCH_FINISHED");
+        assertRoomReopened();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aTurnThatEndedTheMatchBeforeTheAbsencePrevails(boolean absenceSignalFirst) {
+        rules = shortRules(1);
+        startWithBlueTurnEndingAt(START.plusSeconds(60).minusNanos(1_000));
+        now = START.plusSeconds(65);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(matchRow()).isEqualTo("FINISHED ROUNDS_WON winner RED");
+        assertThat(events()).endsWith("7 3 TURN_EXPIRED", "8 3 ROUND_FINISHED", "9 3 MATCH_FINISHED");
+        assertRoomReopened();
+    }
+
+    /** The timeout would give the match to red, who is out. */
+    @ParameterizedTest
+    @CsvSource({"0, true", "0, false", "1, true", "1, false"})
+    void anAbsenceBeforeOrAtTheEndOfTheTurnPrevails(long microsLater, boolean absenceSignalFirst) {
+        rules = shortRules(1);
+        startWithBlueTurnEndingAt(START.plusSeconds(60).plusNanos(microsLater * 1_000));
+        now = START.plusSeconds(65);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(shotRows()).containsExactly("RED 1 LAUNCH SETTLED v1 filled");
+        assertThat(events()).endsWith("6 2 TURN_STARTED", "7 3 MATCH_FINISHED");
+        assertRoomReopened();
+    }
+
+    /** The first signal may run at the very instant both are over. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void anAbsencePrevailsInTheExactInstantOfBoth(boolean absenceSignalFirst) {
+        startWithBlueTurnEndingAt(START.plusSeconds(60));
+        now = START.plusSeconds(60);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(shotRows()).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void anIntervalThatEndedBeforeTheAbsenceStartsOneRoundAndThenTheMatchEnds(boolean absenceSignalFirst) {
+        startTheInterval();
+        now = now.plusNanos(1_000);
+        attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        now = now.plusSeconds(65);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(roundRow(2)).isEqualTo("ABANDONED 0-0 winner none");
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(events()).endsWith("9 4 ROUND_STARTED", "10 4 TURN_STARTED", "11 5 MATCH_FINISHED");
+        assertThat(events()).filteredOn(event -> event.endsWith("ROUND_STARTED")).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, true", "0, false", "1, true", "1, false"})
+    void anAbsenceBeforeOrAtTheEndOfTheIntervalStartsNoRound(long microsLater, boolean absenceSignalFirst) {
+        startTheInterval();
+        Instant intervalStart = now;
+        now = intervalStart.minusNanos(microsLater * 1_000);
+        attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        now = intervalStart.plusSeconds(65);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(roundRow(1)).isEqualTo("FINISHED 5-0 winner RED");
+        assertThat(events()).noneMatch(event -> event.endsWith("ROUND_STARTED"));
+        assertThat(events()).endsWith("9 4 MATCH_FINISHED");
+    }
+
+    /** Red is out at 60 s, but until the end of the tolerance of blue the clock still counts. */
+    @ParameterizedTest
+    @CsvSource({
+        "89, true, FINISHED ROUNDS_WON winner RED", "89, false, FINISHED ROUNDS_WON winner RED",
+        "90, true, ABANDONED DISCONNECTED winner none", "90, false, ABANDONED DISCONNECTED winner none"})
+    void withBothAwayOnlyTheConclusiveInstantIsCompared(int turnEnd, boolean absenceSignalFirst, String result) {
+        rules = shortRules(1);
+        startAMatch();
+        launch(Team.RED, TO_THE_CENTRE, 0);
+        attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        now = START.plusSeconds(30);
+        attendance().disconnected(match.id(), match.playerOf(Team.BLUE));
+        moveDeadlineTo(START.plusSeconds(turnEnd));
+        now = START.plusSeconds(95);
+
+        applySignals(absenceSignalFirst);
+
+        assertThat(matchRow()).isEqualTo(result);
+    }
+
+    /** Blue only wins when it comes back, at 80 s. Until then the absence of red, out at 60 s, decided nothing. */
+    @ParameterizedTest
+    @CsvSource({
+        "1, 79, FINISHED ROUNDS_WON winner RED", "2, 79, ABANDONED DISCONNECTED winner BLUE",
+        "1, 80, ABANDONED DISCONNECTED winner BLUE"})
+    void theReturnThatDecidesTheMatchComesAfterAnEarlierDeadline(int roundsToWin, int turnEnd, String result) {
+        rules = shortRules(roundsToWin);
+        startAMatch();
+        launch(Team.RED, TO_THE_CENTRE, 0);
+        attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        now = START.plusSeconds(30);
+        attendance().disconnected(match.id(), match.playerOf(Team.BLUE));
+        moveDeadlineTo(START.plusSeconds(turnEnd));
+        now = START.plusSeconds(80);
+
+        Match ended = attendance().reconnected(match.id(), match.playerOf(Team.BLUE));
+
+        assertThat(ended).isEqualTo(current());
+        assertThat(matchRow()).isEqualTo(result);
+        assertThat(shotRows()).hasSize(turnEnd < 80 ? 2 : 1);
+    }
+
+    /** The absence came before the resignation, and the end of the turn before both. */
+    @Test
+    void aResignationAfterBothAppliesThemInOrderAndAnswersWithTheEnd() {
+        startWithBlueTurnEndingAt(START.plusSeconds(59));
+        now = START.plusSeconds(65);
+
+        Match ended = attendance().resign(match.id(), match.playerOf(Team.BLUE));
+
+        assertThat(ended).isEqualTo(current());
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(events()).endsWith("7 3 TURN_EXPIRED", "8 3 ROUND_FINISHED", "9 4 MATCH_FINISHED");
+    }
+
+    /** At 70 s red is out, but blue is still in its tolerance, so no absence was decided when it gave up. */
+    @ParameterizedTest
+    @ValueSource(ints = {80, 95})
+    void aResignationDuringAShotPrevailsOverAnAbsenceDecidedByALaterReturn(int settledAt) {
+        startAMatch();
+        List<Runnable> simulation = launchWithBothAway(Team.RED, TO_THE_CENTRE);
+        now = START.plusSeconds(70);
+        assertThat(attendance().resign(match.id(), match.playerOf(Team.BLUE)).isOver()).isFalse();
+        now = START.plusSeconds(80);
+        assertThat(attendance().reconnected(match.id(), match.playerOf(Team.BLUE)).isOver()).isFalse();
+        now = START.plusSeconds(settledAt);
+
+        simulation.getFirst().run();
+
+        assertThat(matchRow()).isEqualTo("ABANDONED RESIGNED winner RED");
+        assertThat(shotRows()).containsExactly("RED 1 LAUNCH SETTLED v1 filled");
+        assertThat(events()).containsExactly("4 1 SHOT_STARTED", "5 2 SHOT_SETTLED", "6 2 MATCH_FINISHED");
+        assertRoomReopened();
+    }
+
+    @Test
+    void anAbsenceDecidedByAReturnPrevailsOverALaterResignation() {
+        startAMatch();
+        List<Runnable> simulation = launchWithBothAway(Team.RED, TO_THE_CENTRE);
+        now = START.plusSeconds(65);
+        attendance().reconnected(match.id(), match.playerOf(Team.BLUE));
+        now = START.plusSeconds(70);
+        attendance().resign(match.id(), match.playerOf(Team.BLUE));
+
+        simulation.getFirst().run();
+
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+    }
+
+    @Test
+    void theShotThatEndsTheMatchPrevailsOverAResignationFollowedByAReturn() {
+        rules = shortRules(1);
+        startAMatch();
+        launch(Team.RED, TO_THE_CENTRE, 0);
+        List<Runnable> simulation = launchWithBothAway(Team.BLUE, WEAKEST);
+        now = START.plusSeconds(70);
+        attendance().resign(match.id(), match.playerOf(Team.RED));
+        now = START.plusSeconds(80);
+        attendance().reconnected(match.id(), match.playerOf(Team.BLUE));
+
+        simulation.getFirst().run();
+
+        assertThat(matchRow()).isEqualTo("FINISHED ROUNDS_WON winner RED");
+    }
+
+    @Test
+    void aResignationIsNotDelayedByAnExpiredTurn() {
+        startAMatch();
+        now = START.plusSeconds(50);
+
+        attendance().resign(match.id(), match.playerOf(Team.RED));
+
+        assertThat(matchRow()).isEqualTo("ABANDONED RESIGNED winner BLUE");
+        assertThat(shotRows()).isEmpty();
+    }
+
+    @RepeatedTest(5)
+    void simultaneousSignalsApplyTheDeadlineAndTheAbsenceOnce() throws Exception {
+        startWithBlueTurnEndingAt(START.plusSeconds(59));
+        now = START.plusSeconds(65);
+        MatchDeadline deadline = current().deadline().orElseThrow();
+
+        together(List.of(
+                () -> deadlines().expire(deadline),
+                () -> attendance().applyAbsences(match.id()),
+                () -> deadlines().expire(deadline),
+                () -> attendance().applyAbsences(match.id())));
+
+        assertThat(matchRow()).isEqualTo("ABANDONED DISCONNECTED winner BLUE");
+        assertThat(events()).endsWith(
+                "6 2 TURN_STARTED", "7 3 TURN_EXPIRED", "8 3 ROUND_FINISHED", "9 4 MATCH_FINISHED");
+    }
+
     @Test
     void anotherPlayerCannotChangeTheAttendance() {
         startAMatch();
@@ -742,6 +975,41 @@ class MatchLifecycleIT {
         assertThat(current().state().phase()).isEqualTo(MatchPhase.ROUND_INTERVAL);
     }
 
+    /** Red leaves at the start, so it is out after 60 seconds, and scores in its only attempt. */
+    private void startWithBlueTurnEndingAt(Instant turnEnd) {
+        startAMatch();
+        attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        now = turnEnd.minus(Match.TURN_TIME);
+        launch(Team.RED, TO_THE_CENTRE, 0);
+        assertThat(current().deadlineAt()).contains(turnEnd);
+    }
+
+    /** Red leaves at the start and blue after 30 seconds, with the shot still being simulated. */
+    private List<Runnable> launchWithBothAway(Team team, String power) {
+        attendance().disconnected(match.id(), match.playerOf(Team.RED));
+        List<Runnable> simulation = new ArrayList<>();
+        launchLater(team, power, simulation);
+        now = START.plusSeconds(30);
+        attendance().disconnected(match.id(), match.playerOf(Team.BLUE));
+        return simulation;
+    }
+
+    private void moveDeadlineTo(Instant deadline) {
+        jdbc.update("update match set deadline_at = ?::timestamptz where id = ?", deadline.toString(), match.id());
+    }
+
+    /** Both searches found the match before any of them acted. Repeating the signals has no effect. */
+    private void applySignals(boolean absenceFirst) {
+        MatchDeadline deadline = current().deadline().orElseThrow();
+        Runnable expire = () -> deadlines().expire(deadline);
+        Runnable applyAbsences = () -> attendance().applyAbsences(match.id());
+        List<Runnable> signals = absenceFirst ? List.of(applyAbsences, expire) : List.of(expire, applyAbsences);
+        signals.forEach(Runnable::run);
+        Match ended = current();
+        signals.forEach(Runnable::run);
+        assertThat(current()).isEqualTo(ended);
+    }
+
     private Match ready(Team team, int round) {
         return readiness().ready(match.id(), match.playerOf(team), round);
     }
@@ -751,11 +1019,15 @@ class MatchLifecycleIT {
     }
 
     private AttendanceService attendance() {
-        return new AttendanceService(coordinator, attendances, rules, clock);
+        return new AttendanceService(coordinator, attendances, policy(), clock);
     }
 
     private MatchDeadlines deadlines() {
-        return new MatchDeadlines(matches, coordinator, new DeadlinePolicy(shots, rules), clock, Runnable::run);
+        return new MatchDeadlines(matches, coordinator, policy(), clock, Runnable::run);
+    }
+
+    private DeadlinePolicy policy() {
+        return new DeadlinePolicy(shots, attendances, rules);
     }
 
     /** Looks only at this match; the other ones of this class may use other rules. */

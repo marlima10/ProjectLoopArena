@@ -16,6 +16,9 @@ public sealed interface Departure {
 
     Instant at();
 
+    /** Same departure, decided at another instant. */
+    Departure decidedAt(Instant instant);
+
     MatchState apply(MatchEngine engine, MatchState state);
 
     record Resignation(Team winner, Instant at) implements Departure {
@@ -23,6 +26,11 @@ public sealed interface Departure {
         public Resignation {
             Objects.requireNonNull(winner, "winner");
             Objects.requireNonNull(at, "at");
+        }
+
+        @Override
+        public Departure decidedAt(Instant instant) {
+            return new Resignation(winner, instant);
         }
 
         @Override
@@ -37,6 +45,11 @@ public sealed interface Departure {
         public Absence {
             Objects.requireNonNull(winner, "winner");
             Objects.requireNonNull(at, "at");
+        }
+
+        @Override
+        public Departure decidedAt(Instant instant) {
+            return new Absence(winner, instant);
         }
 
         @Override

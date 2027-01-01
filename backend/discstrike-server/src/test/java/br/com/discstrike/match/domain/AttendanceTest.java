@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.discstrike.engine.model.Team;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,38 @@ class AttendanceTest {
         assertThat(bothAway.departure(at(60))).isEmpty();
         assertThat(bothAway.departure(at(100).minusNanos(1_000))).isEmpty();
         assertThat(bothAway.departure(at(100))).contains(new Departure.Absence(Optional.empty(), at(100)));
+    }
+
+    /** Until blue came back, nobody knew if the match would have a winner. */
+    @Test
+    void theReturnOfTheSecondOneDecidesTheMatchOnlyWhenItHappens() {
+        Attendance bothAway = redAway.disconnect(Team.BLUE, at(40));
+
+        assertThat(bothAway.reconnect(Team.BLUE, at(80)).departureAfter(bothAway, at(80)))
+                .contains(new Departure.Absence(Optional.of(Team.BLUE), at(80)));
+        assertThat(bothAway.reconnect(Team.BLUE, at(110)).departureAfter(bothAway, at(110)))
+                .as("too late: it was decided before").contains(new Departure.Absence(Optional.empty(), at(100)));
+        assertThat(redAway.disconnect(Team.BLUE, at(70)).departureAfter(redAway, at(70)))
+                .contains(blueWinsByAbsence());
+        assertThat(redAway.resign(Team.BLUE, at(50)).departureAfter(redAway, at(50)))
+                .contains(new Departure.Resignation(Team.RED, at(50)));
+    }
+
+    @Test
+    void aReturnAfterAResignationDoesNotDecideTheAbsenceBeforeIt() {
+        Attendance resigned = redAway.disconnect(Team.BLUE, at(30)).resign(Team.BLUE, at(70));
+
+        for (Attendance attendance : List.of(resigned, resigned.reconnect(Team.BLUE, at(80)))) {
+            assertThat(attendance.departure(at(80))).contains(new Departure.Resignation(Team.RED, at(70)));
+            assertThat(attendance.departure(at(95))).contains(new Departure.Resignation(Team.RED, at(70)));
+        }
+    }
+
+    @Test
+    void aReturnBeforeTheResignationDecidesTheAbsenceFirst() {
+        Attendance back = redAway.disconnect(Team.BLUE, at(30)).reconnect(Team.BLUE, at(65));
+
+        assertThat(back.resign(Team.BLUE, at(70)).departure(at(80))).contains(blueWinsByAbsence());
     }
 
     @Test

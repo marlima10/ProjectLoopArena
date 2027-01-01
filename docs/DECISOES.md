@@ -1,6 +1,6 @@
 # Registro de decisões arquiteturais (ADR)
 
-Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/12/2026; ADRs 020 a 023, em 31/12/2026. Aprovação não significa implementação. Mudanças posteriores exigem nova decisão registrada.
+Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/12/2026; ADRs 020 a 024, em 31/12/2026. Aprovação não significa implementação. Mudanças posteriores exigem nova decisão registrada.
 
 | ADR | Decisão | Estado | Motivação / alternativa |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/
 | 021 | A primeira vaga da sala joga de vermelho e a segunda de azul; só a equipe que começa é sorteada | Aceita | O regulamento sorteia apenas quem começa; alternativas: sortear também as cores ou deixar os jogadores escolherem |
 | 022 | Ao fim da partida, por qualquer motivo, a sala reabre com os mesmos jogadores, proprietário e convite; ambos voltam a "não pronto" | Aceita | Permite sair ou jogar de novo; alternativas: fechar a sala ou mantê-la presa à partida |
 | 023 | Desistência durante a simulação fica gravada e só vale depois do lançamento; se ele já encerrar a partida, vale o resultado dele | Aceita | Não descarta lançamento aceito nem a desistência; alternativa: recusar a desistência durante a simulação |
+| 024 | Com o abandono por desconexão e o prazo de turno ou intervalo vencidos na mesma partida, aplica-se primeiro o que venceu antes; no mesmo instante, o abandono | Aceita | O resultado não depende de qual busca do servidor chega primeiro; alternativa: dar sempre prioridade a um dos dois |
 
 ## Regras digitais aprovadas em 30/12/2026
 
@@ -44,6 +45,10 @@ Data de criação: 30/12/2026. ADRs 002 a 019 aprovadas pelo responsável em 30/
 O contrato foi implementado na tarefa 4.4 com esse desenho; os detalhes estão em [API_REST.md](API_REST.md).
 
 **Efeito no banco e no contrato (ADRs 022 e 023):** a sala volta a `OPEN` na mesma transação que encerra a partida, e a validade do convite não muda. A desistência durante a simulação responde 202 e fica em `match_player.resigned_at` até a liquidação.
+
+**Abandono e prazo vencidos juntos (ADR 024):** comparam-se os instantes oficiais. O do abandono é aquele em que ele fica conclusivo pela ADR 016: o fim da tolerância do ausente, se o adversário estava presente; o retorno do adversário, se ele volta a tempo; ou o fim da tolerância do segundo, se ninguém volta. Até lá, o relógio continua valendo. Se o prazo anterior não encerrar a partida, o abandono é reavaliado em seguida. A ordem entre desistência e prazo não mudou: a desistência vale assim que é recebida.
+
+Durante uma simulação, a mesma regra ordena desistência e abandono: se a desistência foi gravada com o abandono ainda inconclusivo, ela prevalece, mesmo que o segundo ausente volte depois. Se o abandono já era conclusivo, ele prevalece. O lançamento que encerra a partida continua acima dos dois (ADR 023).
 
 ## Questões abertas (decisão humana)
 

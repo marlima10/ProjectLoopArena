@@ -54,7 +54,7 @@ Um prazo de 45 s esgotado grava um `shot` TIMEOUT, já SETTLED, sem comando, dad
 
 `round.red_next_ready` e `round.blue_next_ready` ficam na rodada que terminou e guardam quem marcou pronto no intervalo depois dela. É por eles que um pedido repetido é reconhecido.
 
-`match_player.resigned_at` guarda a primeira desistência; `disconnected_at`, a detecção da ausência atual. Eles não mudam `state_version` por si: a partida só avança quando termina. Uma partida abandonada depois do lançamento que decidiu a rodada mantém essa rodada FINISHED.
+`match_player.resigned_at` guarda a primeira desistência; `disconnected_at`, a detecção da ausência atual. Depois de uma desistência gravada, um retorno não apaga `disconnected_at`: ele mostra que o abandono ainda não era conclusivo naquele momento. Eles não mudam `state_version` por si: a partida só avança quando termina. Uma partida abandonada depois do lançamento que decidiu a rodada mantém essa rodada FINISHED.
 
 A mesma transação que encerra a partida devolve a sala a OPEN (ADR 022). A migration V4 também reabre as salas de partidas que terminaram antes dessa regra.
 

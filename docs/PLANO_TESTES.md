@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 513 testes, 379 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 550 testes, 413 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -99,6 +99,8 @@ AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, se
 | RULE-10 | relógio segue durante a ausência; volta 1 µs antes dos 60 s; volta no instante exato; aviso repetido; decisão só depois da simulação, mesmo com volta tardia; no instante exato, antes da busca, lançamento e prontidão novos são recusados sem gravar nada, e o retry aceito continua valendo |
 | RULE-11 | espera pelo prazo do segundo; vitória imediata de quem volta a tempo; ninguém volta, sem vencedor |
 | RULE-12 | novo prazo de 45 s depois da falha: o prazo antigo não vale, o novo consome a tentativa e zera a contagem de falhas |
+
+Para a ADR 024, `MatchLifecycleIT` entrega os sinais de prazo e de ausência nas duas ordens, e depois os repete, com o fim do turno e o do intervalo 1 µs antes, no mesmo instante e 1 µs depois do abandono. Cobre também o timeout que já encerra a partida, a ausência dupla antes e no instante conclusivo, o retorno que decide a partida depois de um prazo vencido, a desistência com os dois vencidos e sinais simultâneos. Durante a simulação, cobre desistência seguida de retorno, retorno seguido de desistência e o lançamento que encerra a partida. `AttendanceTest` confere o instante conclusivo e essas ordens sem banco.
 
 Os testes também cobrem a desistência na mira, no intervalo e durante a simulação, simultânea e repetida, a precedência do lançamento que encerra a partida (ADR 023) e a sala reaberta com os mesmos jogadores, proprietário e convite (ADR 022).
 

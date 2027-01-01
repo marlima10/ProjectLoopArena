@@ -34,4 +34,4 @@ Não há banco online legado a migrar. Criar baseline Flyway, dados dev sintéti
 
 ## Open Questions
 
-ADRs 002–019 aprovadas em 30/12/2026; 020 a 023, em 31/12/2026. Restam o ajuste da linha de mira por teste de jogabilidade e o serviço de e-mail; ver docs/DECISOES.md. O contrato de prontidão no intervalo está em docs/API_REST.md. O contrato de lançamento anulado está definido: estado `VOIDED` e evento `SHOT_VOIDED` com motivo `PHYSICS_FAILURE` (ADR 019 e docs/WEBSOCKET.md). Não habilitar partidas ranqueadas enquanto pendências não forem ratificadas.
+ADRs 002–019 aprovadas em 30/12/2026; 020 a 024, em 31/12/2026. Restam o ajuste da linha de mira por teste de jogabilidade e o serviço de e-mail; ver docs/DECISOES.md. O contrato de prontidão no intervalo está em docs/API_REST.md. O contrato de lançamento anulado está definido: estado `VOIDED` e evento `SHOT_VOIDED` com motivo `PHYSICS_FAILURE` (ADR 019 e docs/WEBSOCKET.md). Não habilitar partidas ranqueadas enquanto pendências não forem ratificadas.
