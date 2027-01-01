@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
+  EMPTY,
   Observable,
   Subject,
   Subscriber,
@@ -11,7 +12,7 @@ import {
 } from 'rxjs';
 import { Session } from '../auth/session';
 import { Update, readUpdates } from '../core/reading';
-import { CONFIRMATION_MS, Realtime, RealtimeSignal } from '../core/realtime';
+import { Realtime, RealtimeSignal, confirmationMoments } from '../core/realtime';
 import { RoomEvent, applyRoomEvent, readRoomMessage } from './room-events';
 import { RoomDetail, RoomsApi } from './rooms-api';
 
@@ -68,11 +69,13 @@ export class RoomFeed {
 class RoomFollower {
   private room: RoomDetail | null = null;
   private reading = false;
-  private readonly subscribed = new Subject<void>();
+  private readonly subscribed = new Subject<boolean>();
 
   /** Whether this player is in the room, by each read. */
   readonly membership = new Subject<boolean>();
-  readonly confirmations = this.subscribed.pipe(switchMap(() => timer(CONFIRMATION_MS)));
+  readonly confirmations = this.subscribed.pipe(
+    switchMap((subscribed) => (subscribed ? confirmationMoments : EMPTY)),
+  );
 
   constructor(
     private readonly screen: Subscriber<RoomUpdate>,
@@ -111,10 +114,13 @@ class RoomFollower {
       case 'subscribed':
         this.screen.next({ syncing: true });
         this.read();
-        this.subscribed.next();
+        this.subscribed.next(true);
         break;
       case 'closed':
+        this.subscribed.next(false);
         if (signal.code === 'FORBIDDEN') {
+          // Not a network failure: the server has to show this player as a member before another subscription.
+          this.membership.next(false);
           this.read();
         }
         break;

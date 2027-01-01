@@ -287,6 +287,33 @@ describe('Lobby', () => {
       expect(app.text).toContain('Bia');
     });
 
+    it('reconnects by itself and finds the match that started meanwhile', async () => {
+      await openRoom(withRival(1, true));
+      app.broker.socket.close(1006);
+      await app.settle();
+      await app.answer('GET', '/api/v1/auth/me', ME);
+      expect(app.text).toContain('Estamos tentando reconectar');
+
+      await app.answerCsrf('csrf-2');
+      expect(app.broker.destinations).toEqual([EVENTS]);
+      await app.answer('GET', ROOM_URL, { ...withRival(2, true), status: 'IN_MATCH' });
+      await app.answer('GET', HISTORY_URL, { items: [{ matchId: MATCH_ID, phase: 'AIMING' }] });
+
+      expect(app.find('main a.primary').getAttribute('href')).toBe(`/partidas/${MATCH_ID}`);
+    });
+
+    it('does not subscribe again to a room that refused this player', async () => {
+      await openRoom(roomOf());
+      app.broker.socket.refuse('FORBIDDEN');
+      await app.settle();
+      await app.answer('GET', '/api/v1/auth/me', ME);
+      await app.answer('GET', ROOM_URL, roomOf({ version: 2, members: [RIVAL_READY] }));
+
+      expect(app.button('Entrar na sala').disabled).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      expect(app.broker.sockets).toHaveLength(1);
+    });
+
     it('does not subscribe a visitor, who would be refused', async () => {
       await app.open(`/salas/${ROOM_ID}`);
       await app.answer('GET', ROOM_URL, roomOf({ members: [{ ...RIVAL, seat: 1, ready: false }] }));

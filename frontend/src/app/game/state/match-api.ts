@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { DurableEvent } from './match-events';
 import { MatchPhase, MatchSnapshot, isOver } from './match-snapshot';
 
 /** What the player wants, never a result. Repeat it with the same commandId when the answer is lost. */
@@ -18,9 +19,18 @@ export interface MatchProgress {
   readonly phase: MatchPhase;
 }
 
+/** Stored events in order. While the last one is not `lastEventSeq`, there is another page. */
+export interface EventPage {
+  readonly items: readonly DurableEvent[];
+  readonly lastEventSeq: number;
+}
+
 interface MatchHistory {
   readonly items: readonly { readonly matchId: string; readonly phase: MatchPhase }[];
 }
+
+/** Largest page the server accepts. */
+const EVENT_PAGE_SIZE = 100;
 
 @Injectable({ providedIn: 'root' })
 export class MatchApi {
@@ -28,6 +38,12 @@ export class MatchApi {
 
   get(matchId: string): Observable<MatchSnapshot> {
     return this.http.get<MatchSnapshot>(matchUrl(matchId));
+  }
+
+  events(matchId: string, afterSeq: number): Observable<EventPage> {
+    return this.http.get<EventPage>(`${matchUrl(matchId)}/events`, {
+      params: { afterSeq, limit: EVENT_PAGE_SIZE },
+    });
   }
 
   launch(matchId: string, command: ShotCommand): Observable<unknown> {
