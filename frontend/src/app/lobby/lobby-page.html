@@ -1,0 +1,115 @@
+<h1>Salas</h1>
+
+@if (activeMatchId(); as matchId) {
+  <p class="notice">
+    Você tem uma partida em andamento.
+    <a [routerLink]="['/partidas', matchId]">Voltar para a partida</a>
+  </p>
+} @else if (currentRoomId(); as roomId) {
+  <p class="notice">
+    Você já está em uma sala. <a [routerLink]="['/salas', roomId]">Ir para a sua sala</a>
+  </p>
+}
+@if (problem(); as problem) {
+  <p class="notice failed" role="alert">{{ problem.message }}</p>
+}
+
+<div class="columns">
+  <section class="panel" aria-labelledby="public-title">
+    <div class="heading">
+      <h2 id="public-title">Salas públicas</h2>
+      <button type="button" [disabled]="loading()" (click)="load(rooms()?.page ?? 0)">
+        Atualizar
+      </button>
+    </div>
+    @if (listProblem(); as problem) {
+      <p class="notice failed" role="alert">{{ problem.message }}</p>
+    }
+    @if (rooms(); as rooms) {
+      <ul>
+        @for (room of rooms.items; track room.id) {
+          <li>
+            <span class="room">
+              <strong>{{ room.name }}</strong>
+              <small>Criada por {{ room.ownerName }}</small>
+            </span>
+            <button
+              type="button"
+              [attr.aria-label]="'Entrar na sala ' + room.name"
+              [disabled]="busy()"
+              (click)="join(room.id)"
+            >
+              Entrar
+            </button>
+          </li>
+        } @empty {
+          <li>Nenhuma sala pública com vaga agora. Crie a sua.</li>
+        }
+      </ul>
+      @if (lastPage() > 0) {
+        <nav aria-label="Páginas de salas">
+          <button
+            type="button"
+            [disabled]="loading() || rooms.page === 0"
+            (click)="load(rooms.page - 1)"
+          >
+            Anterior
+          </button>
+          <span>Página {{ rooms.page + 1 }} de {{ lastPage() + 1 }}</span>
+          <button
+            type="button"
+            [disabled]="loading() || rooms.page >= lastPage()"
+            (click)="load(rooms.page + 1)"
+          >
+            Próxima
+          </button>
+        </nav>
+      }
+    } @else if (loading()) {
+      <p role="status">Carregando as salas…</p>
+    }
+  </section>
+
+  <div class="forms">
+    <form
+      class="panel"
+      aria-labelledby="create-title"
+      (submit)="create($event, name.value, private.checked)"
+    >
+      <h2 id="create-title">Criar sala</h2>
+      <label for="room-name">Nome da sala</label>
+      <input
+        #name
+        id="room-name"
+        required
+        maxlength="60"
+        autocomplete="off"
+        [value]="suggestedName"
+      />
+      <label class="check">
+        <input #private type="checkbox" />
+        Sala privada, só para quem tiver o convite
+      </label>
+      <button type="submit" class="primary" [disabled]="busy()">Criar sala</button>
+    </form>
+
+    <form class="panel" aria-labelledby="invite-title" (submit)="openInvite($event, link.value)">
+      <h2 id="invite-title">Entrar com convite</h2>
+      <label for="invite-link">Link do convite</label>
+      <input
+        #link
+        id="invite-link"
+        required
+        autocomplete="off"
+        [attr.aria-invalid]="linkRefused()"
+        aria-describedby="invite-error"
+      />
+      <p id="invite-error" role="alert">
+        @if (linkRefused()) {
+          Este link não é um convite do Loop Arena. Cole o link completo.
+        }
+      </p>
+      <button type="submit">Abrir convite</button>
+    </form>
+  </div>
+</div>

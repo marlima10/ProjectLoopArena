@@ -1,0 +1,79 @@
+:host {
+  display: grid;
+  gap: 14px;
+}
+
+h1,
+h2 {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seats li {
+  display: grid;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-top: 3px solid;
+  border-radius: 10px;
+}
+
+.seats .red {
+  border-top-color: #c53d42;
+}
+
+.seats .blue {
+  border-top-color: #2469ae;
+}
+
+.team {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.red .team {
+  color: var(--red);
+}
+
+.blue .team {
+  color: var(--blue);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.invite {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.invite p {
+  margin: 0;
+}
+
+.invite .actions {
+  width: 100%;
+}
+
+.invite input {
+  flex: 1;
+  min-width: min(260px, 100%);
+}

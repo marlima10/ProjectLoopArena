@@ -4,7 +4,24 @@
     Lance seus discos, acerte o alvo do outro lado da mesa e tire os discos do adversário do
     caminho.
   </p>
-  <p class="notice"><strong>Em desenvolvimento.</strong> Ainda não é possível jogar online.</p>
+  @switch (session.status()) {
+    @case ('authenticated') {
+      <a class="button primary" routerLink="/salas">Jogar</a>
+    }
+    @case ('anonymous') {
+      @if (notice(); as notice) {
+        <p class="notice" role="alert">{{ notice }}</p>
+      }
+      <a class="button primary" [href]="loginUrl">Entrar para jogar</a>
+    }
+    @case ('unavailable') {
+      <p class="notice failed" role="alert">Não foi possível falar com o servidor.</p>
+      <button type="button" (click)="session.load()">Tentar novamente</button>
+    }
+    @default {
+      <p role="status">Carregando…</p>
+    }
+  }
 </section>
 
 <section class="panel" aria-labelledby="rules-title">

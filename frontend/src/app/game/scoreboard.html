@@ -1,0 +1,23 @@
+@let match = this.match();
+<h2 class="visually-hidden">Placar</h2>
+@for (side of teams(); track side.team) {
+  <section
+    class="panel team"
+    [class.red]="side.team === 'RED'"
+    [class.blue]="side.team === 'BLUE'"
+    [class.active]="side.active"
+    [attr.aria-label]="side.name"
+  >
+    <span class="label">{{ side.name }}</span>
+    <span class="player">{{ side.player }}</span>
+    <strong>{{ side.score }}<span class="visually-hidden"> pontos na rodada</span></strong>
+    <small>{{ side.left }}</small>
+  </section>
+}
+<section class="panel round" aria-label="Rodada">
+  <small>Rodada {{ match.roundNumber }} de 5</small>
+  <app-match-clock [deadlineAt]="match.deadlineAt" [serverTime]="match.serverTime" />
+  <small>
+    Rodadas vencidas: vermelho {{ match.roundWins.RED }}, azul {{ match.roundWins.BLUE }}
+  </small>
+</section>

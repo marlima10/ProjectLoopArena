@@ -22,7 +22,28 @@
 }
 
 header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 24px;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+nav a {
+  overflow-wrap: anywhere;
+}
+
+nav .current {
+  color: var(--text);
 }
 
 .brand {

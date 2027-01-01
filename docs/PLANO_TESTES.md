@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem 67 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -147,6 +147,16 @@ Os testes também conferem que leituras feitas enquanto a partida muda nunca mis
 `LiveShotPlaybackTest` confere a cadência exata com um relógio simulado, o mesmo resultado da simulação sem pausa, os frames atrasados que são pulados e a parada do servidor. `MatchQueryServiceTest` confere que o snapshot só usa o frame do lançamento e da versão atuais.
 
 Ainda não testados: cliente lento que esgota o limite de envio e carga com muitas conexões (tarefa 6.2).
+
+### Interface
+
+Os testes do Angular (tarefa 5.3) abrem a aplicação inteira, com rotas e interceptadores reais, e simulam só as respostas do servidor. Cobrem login, retorno à página pedida, sessão expirada, logout, CSRF recusado, perfil, lista e criação de salas, convite, prontidão, início, lançamento, intervalo, desistência e resultado. Conferem também que:
+
+- cada turno começa com valores neutros, e a mira desenha uma só linha, de 250 mm ou do valor configurado (E2E-05);
+- o lançamento leva só a intenção, com `commandId` e `expectedStateVersion`, e uma resposta perdida repete o mesmo comando;
+- arrastar mira sem lançar, e o canvas é pintado no máximo uma vez por quadro.
+
+O jsdom não tem canvas: os testes conferem as chamadas de desenho, não a imagem. A execução automática com dois navegadores fica para a tarefa 5.6.
 
 ### Validação da fase 4
 

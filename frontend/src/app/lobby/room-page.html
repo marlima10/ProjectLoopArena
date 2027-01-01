@@ -1,0 +1,126 @@
+@if (problem(); as problem) {
+  <p class="notice failed" role="alert">
+    {{ problem.message }}
+    @if (problem.roomId; as currentRoomId) {
+      <a [routerLink]="['/salas', currentRoomId]">Ir para a sua sala</a>
+    }
+  </p>
+}
+@if (offline()) {
+  <p class="notice failed" role="alert">
+    {{ feedProblem()?.message }} A sala será atualizada assim que houver resposta.
+  </p>
+}
+
+@if (room(); as room) {
+  <section class="panel">
+    <h1>{{ room.name }}</h1>
+    <p class="muted">{{ room.visibility === 'PRIVATE' ? 'Sala privada' : 'Sala pública' }}</p>
+
+    <ul class="seats" aria-label="Jogadores">
+      @for (place of seats(); track place.seat) {
+        <li [class.red]="place.seat === 1" [class.blue]="place.seat === 2">
+          <span class="team">{{ place.team }}</span>
+          @if (place.member; as member) {
+            <strong>{{ member.displayName }}</strong>
+            <span>
+              {{ member.ready ? 'Pronto' : 'Não pronto'
+              }}{{ member.playerId === room.ownerPlayerId ? ' · comanda a sala' : '' }}
+            </span>
+          } @else {
+            <strong>Vaga aberta</strong>
+            <span>Aguardando jogador</span>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (room.status === 'CLOSED') {
+      <p class="notice">Esta sala foi fechada. <a routerLink="/salas">Ver outras salas</a></p>
+    } @else if (me(); as me) {
+      @if (room.status === 'IN_MATCH') {
+        <p class="notice" role="status">A partida desta sala está em andamento.</p>
+        @if (activeMatchId(); as matchId) {
+          <a class="button primary" [routerLink]="['/partidas', matchId]">Entrar na partida</a>
+        }
+      } @else {
+        <div class="actions">
+          <button
+            type="button"
+            [class.primary]="!me.ready"
+            [disabled]="busy()"
+            (click)="setReady(!me.ready)"
+          >
+            {{ me.ready ? 'Não estou pronto' : 'Estou pronto' }}
+          </button>
+          @if (owner()) {
+            <button
+              type="button"
+              [class.primary]="allReady()"
+              [disabled]="busy() || !allReady()"
+              aria-describedby="start-hint"
+              (click)="start()"
+            >
+              Iniciar partida
+            </button>
+          }
+          <button type="button" [disabled]="busy()" (click)="leave()">Sair da sala</button>
+        </div>
+        <p id="start-hint" class="muted" role="status">
+          @if (!allReady()) {
+            A partida pode começar quando os dois jogadores estiverem prontos.
+          } @else if (owner()) {
+            Tudo certo. Você já pode iniciar a partida.
+          } @else {
+            Tudo certo. Aguardando quem comanda a sala iniciar a partida.
+          }
+        </p>
+      }
+    } @else if (room.status === 'OPEN' && room.members.length < 2) {
+      <button type="button" class="primary" [disabled]="busy()" (click)="join()">
+        Entrar na sala
+      </button>
+    } @else {
+      <p class="notice">Esta sala não tem vaga. <a routerLink="/salas">Ver outras salas</a></p>
+    }
+  </section>
+
+  @if (owner() && room.visibility === 'PRIVATE' && room.status === 'OPEN') {
+    <section class="panel invite" aria-labelledby="invite-title">
+      <h2 id="invite-title">Convite</h2>
+      @if (link(); as link) {
+        <label for="invite">Envie este link para o outro jogador</label>
+        <div class="actions">
+          <input #invite id="invite" readonly [value]="link" />
+          <button type="button" (click)="copy(invite)">Copiar link</button>
+        </div>
+        <p role="status">{{ copied() }}</p>
+      } @else {
+        <p>
+          O link só aparece quando é criado. Gere um novo se precisar dele; o anterior deixa de
+          valer.
+        </p>
+      }
+      @if (room.inviteExpiresAt; as expiresAt) {
+        <p class="muted">O convite atual vale até {{ expiresAt | date: 'dd/MM/yyyy HH:mm' }}.</p>
+      }
+      <button type="button" [disabled]="busy()" (click)="renewInvite()">Gerar novo convite</button>
+    </section>
+  }
+} @else if (invited()) {
+  <section class="panel">
+    <h1>Convite para jogar</h1>
+    <p>Você recebeu um convite para uma sala privada do Loop Arena.</p>
+    <button type="button" class="primary" [disabled]="busy()" (click)="join()">
+      Entrar na sala
+    </button>
+  </section>
+} @else if (feedProblem() && !offline()) {
+  <section class="panel">
+    <h1>Não foi possível abrir a sala</h1>
+    <p role="alert">{{ feedProblem()?.message }}</p>
+    <a routerLink="/salas">Ver salas</a>
+  </section>
+} @else if (!offline()) {
+  <p role="status">Carregando a sala…</p>
+}
