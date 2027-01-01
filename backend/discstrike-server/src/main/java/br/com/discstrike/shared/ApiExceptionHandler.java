@@ -18,7 +18,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(exception, problem(status), headers, status, request);
     }
 
-    private static ProblemDetail problem(HttpStatusCode status) {
+    static ProblemDetail problem(HttpStatusCode status) {
         return switch (status.value()) {
             case 404 -> ApiProblem.of(status, "NOT_FOUND", "Endereço não encontrado", "Este endereço não existe.");
             case 405 -> ApiProblem.of(status, "METHOD_NOT_ALLOWED", "Método não permitido",

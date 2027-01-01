@@ -13,8 +13,12 @@ public final class TestSession {
     private TestSession() {}
 
     public static RequestPostProcessor of(UUID playerId) {
+        return authentication(tokenOf(playerId));
+    }
+
+    static OAuth2AuthenticationToken tokenOf(UUID playerId) {
         OidcIdToken token = OidcIdToken.withTokenValue("id-token").issuer("http://issuer").subject("subject").build();
         PlayerPrincipal principal = new PlayerPrincipal(playerId, token);
-        return authentication(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "keycloak"));
+        return new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "keycloak");
     }
 }

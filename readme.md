@@ -6,7 +6,7 @@
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** motor de jogo em Java implementado e testado; servidor Spring Boot mínimo, só com checagem de saúde. O ambiente completo já sobe pelo Docker, com PostgreSQL e Keycloak, e o login já funciona no servidor. O frontend Angular tem só a página inicial. As telas de login e a API de jogo ainda não existem, portanto ainda não é possível jogar online.
+**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. As telas de jogo e a sincronização em tempo real pertencem à fase 5.
 
 ## Documentos
 
@@ -40,7 +40,7 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 |---|---|
 | Especificação, regras digitais e decisões técnicas | Aprovadas em 30/12/2026 ([DECISOES.md](docs/DECISOES.md)) |
 | Motor de jogo (`backend/discstrike-engine`) | Implementado, com testes de paridade com o simulador 0.3 |
-| Servidor (`backend/discstrike-server`) | Tabelas do banco, login, sessão, perfil do jogador, salas, início da partida, aceite, simulação e resultado do lançamento, prazos, intervalo, desistência e regra de desconexão; ainda sem consulta e recuperação da partida |
+| Servidor (`backend/discstrike-server`) | Login, perfil, salas e partidas, com lançamentos, prazos, resultados, consultas REST e recuperação após falha |
 | Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
 | Frontend Angular (`frontend`) | Base criada, só com a página inicial |
 | Telas do jogo e tempo real | Não iniciados |
@@ -49,7 +49,7 @@ O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platf
 
 ## Próxima ação
 
-Implementar a consulta da partida, dos lançamentos, dos eventos e do histórico, e a recuperação após falha (tarefa 4.5).
+Configurar o WebSocket/STOMP com autorização por partida (tarefa 5.1).
 
 ## Build e testes do backend
 

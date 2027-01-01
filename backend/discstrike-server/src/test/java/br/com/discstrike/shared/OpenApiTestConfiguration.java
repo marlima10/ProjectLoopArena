@@ -35,7 +35,8 @@ class OpenApiTestConfiguration {
     static {
         SpringDocUtils.getConfig()
                 .addAnnotationsToIgnore(CurrentPlayerId.class)
-                .addRequestWrapperToIgnore(CsrfToken.class);
+                .addRequestWrapperToIgnore(CsrfToken.class)
+                .addHiddenRestControllers(ApiErrorController.class);
     }
 
     /** Stable names, such as room.join, instead of numbered ones. */
