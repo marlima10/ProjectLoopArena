@@ -10,6 +10,7 @@ import br.com.discstrike.engine.rules.MatchRules;
 import br.com.discstrike.lobby.application.RoomService;
 import br.com.discstrike.lobby.domain.RoomName;
 import br.com.discstrike.lobby.domain.RoomVisibility;
+import br.com.discstrike.match.application.MatchView.SimulationStatus;
 import br.com.discstrike.match.domain.LaunchRequest;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.player.application.PlayerService;
@@ -71,6 +72,8 @@ class ShotRecoveryIT {
 
     private Match match;
     private UUID shot;
+    /** What the players are told besides the durable events. */
+    private final List<Object> notices = new ArrayList<>();
 
     /**
      * The process stops right after the commit, so the simulation is lost. Other classes share the database, and the
@@ -168,6 +171,8 @@ class ShotRecoveryIT {
 
         assertThat(status()).isEqualTo("ACCEPTED");
         assertThat(current()).isEqualTo(before);
+        assertThat(notices).containsExactly(
+                new ShotInterrupted(match.id(), shot, SimulationStatus.RECOVERING, RESTART));
 
         jdbc.update("delete from match_event where match_id = ? and event_seq = 6", match.id());
         recover(RESTART.plusSeconds(1));
@@ -185,6 +190,8 @@ class ShotRecoveryIT {
         assertBlocked(before);
         recover(RESTART.plusSeconds(1));
         assertBlocked(before);
+        assertThat(notices).containsExactly(
+                new ShotInterrupted(match.id(), shot, SimulationStatus.FAILED_RECOVERY, RESTART));
     }
 
     @Test
@@ -227,6 +234,21 @@ class ShotRecoveryIT {
         assertBlocked(before);
     }
 
+    /** The players are told only once that the shot is late. */
+    @Test
+    void aRecoveryThatKeepsFailingIsToldOnce() {
+        jdbc.update("""
+                insert into match_event (id, match_id, event_seq, state_version, event_type, payload)
+                values (gen_random_uuid(), ?, 6, 1, 'TURN_STARTED', '{}')""", match.id());
+        ShotRecovery recovery = recovery(runner(RESTART, Runnable::run), physics, RESTART);
+
+        recovery.dispatchInterrupted();
+        recovery.dispatchInterrupted();
+
+        assertThat(notices).hasSize(1);
+        assertThat(status()).isEqualTo("ACCEPTED");
+    }
+
     /** One blocked match does not stop the recovery of the others. */
     @Test
     void aBlockedShotDoesNotHideTheOthers() {
@@ -245,7 +267,7 @@ class ShotRecoveryIT {
     /** ADR 023: the resignation stored before the stop still counts after the shot. */
     @Test
     void aResignationStoredBeforeTheStopEndsTheMatchAfterTheShot() {
-        new AttendanceService(coordinator, attendances, deadlines, clock(NOW))
+        new AttendanceService(coordinator, attendances, deadlines, clock(NOW), _ -> { })
                 .resign(match.id(), match.playerOf(Team.BLUE));
 
         recover(RESTART);
@@ -270,11 +292,12 @@ class ShotRecoveryIT {
     }
 
     private ShotRecovery recovery(ShotRunner runner, PhysicsConfig supported, Instant now) {
-        return new ShotRecovery(shots, matches, coordinator, runner, supported, clock(now), Runnable::run);
+        return new ShotRecovery(shots, matches, coordinator, runner, supported, clock(now), notices::add,
+                Runnable::run);
     }
 
     private ShotRunner runner(Instant now, Executor executor) {
-        return new ShotRunner(coordinator, shots, attendances, rules, clock(now), executor);
+        return new ShotRunner(coordinator, shots, attendances, rules, clock(now), ShotPlayback.IMMEDIATE, executor);
     }
 
     private void startAMatch(PhysicsConfig frozen) {

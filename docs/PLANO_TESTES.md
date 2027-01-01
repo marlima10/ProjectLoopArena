@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 670 testes, 511 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 90,3% dos desvios. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 691 testes, 522 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 91,0% dos desvios. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -60,7 +60,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 
 ### Situação da matriz
 
-O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-02, falta a reconexão do cliente (tarefa 5.5).
+O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-01, o servidor cobre a ordem e a cadência; o tratamento no cliente fica para as tarefas 5.4 e 5.5. De WS-02, falta a reconexão do cliente (tarefa 5.5).
 
 ### Banco de dados
 
@@ -131,6 +131,20 @@ Os testes também conferem que leituras feitas enquanto a partida muda nunca mis
 | Limites | 11ª conexão, excesso de frames, mensagem acima do tamanho e frame ilegível, sem detalhes internos |
 
 `SilentConnectionIT` confere que um cliente que some sem fechar o socket é desconectado e fica ausente, e que um que envia heartbeats continua. `PlayerConnectionsTest` cobre, sem rede, conexão que termina durante a assinatura, oito abas simultâneas com avisos sempre alternados, falhas ao gravar queda e retorno, novas tentativas e parada do servidor.
+
+`MatchStreamsIT` confere, com os mesmos sockets reais, o que os jogadores recebem enquanto o servidor conduz a partida:
+
+| Caso | Evidência |
+|---|---|
+| Ordem e conteúdo | uma partida inteira, com empate, intervalo, prontidão, prazo esgotado e resultado, chega na ordem e igual a `GET events`; SHOT_VOIDED com a mesa restaurada e o fim na segunda falha |
+| Só depois do commit | aceite e liquidação desfeitos pelo banco e mudança de sala desfeita não publicam nada; o lançamento retomado publica o resultado uma vez, sem frames |
+| Frames | campos e unidades públicos, `tick` igual a `frameSeq` × 9, tempo real com tolerância de 100 ms e no máximo um a cada 9 ticks; entre SHOT_STARTED e SHOT_SETTLED na mesma conexão |
+| Snapshot | durante a simulação traz o frame atual e mantém o checkpoint |
+| Cliente lento | com a rede de um jogador travada durante todo o lançamento, o adversário recebe tudo no tempo certo; ao voltar, o lento recebe todos os eventos em ordem e só perde frames |
+| Avisos | presença só quando muda e sem `eventSeq`; MATCH_RECOVERING sem alterar a partida |
+| Sala | entrada, prontidão, MATCH_STARTED igual ao da partida, reabertura e saída |
+
+`LiveShotPlaybackTest` confere a cadência exata com um relógio simulado, o mesmo resultado da simulação sem pausa, os frames atrasados que são pulados e a parada do servidor. `MatchQueryServiceTest` confere que o snapshot só usa o frame do lançamento e da versão atuais.
 
 Ainda não testados: cliente lento que esgota o limite de envio e carga com muitas conexões (tarefa 6.2).
 

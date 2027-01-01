@@ -1,7 +1,9 @@
 package br.com.discstrike.lobby.application;
 
+import br.com.discstrike.lobby.application.RoomChanged.Type;
 import br.com.discstrike.lobby.domain.Invite;
 import br.com.discstrike.lobby.domain.Room;
+import br.com.discstrike.lobby.domain.RoomMember;
 import br.com.discstrike.lobby.domain.RoomName;
 import br.com.discstrike.lobby.domain.RoomRefusal;
 import br.com.discstrike.lobby.domain.RoomRefusedException;
@@ -10,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +25,12 @@ public class RoomService {
 
     private final RoomRepository rooms;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public RoomService(RoomRepository rooms, Clock clock) {
+    public RoomService(RoomRepository rooms, Clock clock, ApplicationEventPublisher events) {
         this.rooms = rooms;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -62,15 +67,26 @@ public class RoomService {
             return room;
         }
         requireNoRoom(playerId);
-        return rooms.save(joined);
+        Room saved = rooms.save(joined);
+        announce(Type.PLAYER_JOINED, saved, memberOf(saved, playerId));
+        return saved;
     }
 
     public void leave(UUID roomId, UUID playerId) {
-        rooms.save(lock(roomId).leave(playerId));
+        Room room = lock(roomId);
+        Room remaining = rooms.save(room.leave(playerId));
+        announce(Type.PLAYER_LEFT, remaining, memberOf(room, playerId));
     }
 
     public Room setReady(UUID roomId, UUID playerId, boolean ready) {
-        return rooms.save(lock(roomId).withReady(playerId, ready));
+        Room room = lock(roomId);
+        Room changed = room.withReady(playerId, ready);
+        if (changed.equals(room)) {
+            return room;
+        }
+        Room saved = rooms.save(changed);
+        announce(Type.READY_CHANGED, saved, memberOf(saved, playerId));
+        return saved;
     }
 
     /** Closes the room to changes; the caller creates the match in the same transaction. */
@@ -82,7 +98,7 @@ public class RoomService {
     /** Reopens the room in the transaction that ends its match. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void finishMatch(UUID roomId) {
-        rooms.save(lock(roomId).finishMatch());
+        announce(Type.READY_CHANGED, rooms.save(lock(roomId).finishMatch()), Optional.empty());
     }
 
     public InvitedRoom renewInvite(UUID roomId, UUID playerId) {
@@ -93,6 +109,15 @@ public class RoomService {
         InviteCode code = InviteCode.random();
         Invite invite = new Invite(code.hash(), clock.instant().plus(INVITE_VALIDITY));
         return new InvitedRoom(rooms.save(room.withInvite(playerId, invite)), Optional.of(code));
+    }
+
+    /** The members are told after the commit. */
+    private void announce(Type type, Room room, Optional<RoomMember> member) {
+        events.publishEvent(new RoomChanged(type, room, member, clock.instant()));
+    }
+
+    private static Optional<RoomMember> memberOf(Room room, UUID playerId) {
+        return room.members().stream().filter(member -> member.playerId().equals(playerId)).findFirst();
     }
 
     private Room lock(UUID roomId) {

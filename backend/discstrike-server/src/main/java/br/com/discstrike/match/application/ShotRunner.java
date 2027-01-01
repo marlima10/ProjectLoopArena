@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -20,8 +21,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
- * Simulates accepted shots and stores their outcome. The simulation holds neither the match nor a transaction. A
- * shot that could not be settled stays accepted in the database, and {@link ShotRecovery} resumes it.
+ * Simulates accepted shots, as shown by a {@link ShotPlayback}, and stores their outcome. The simulation holds
+ * neither the match nor a transaction. A shot that could not be settled stays accepted in the database, and
+ * {@link ShotRecovery} resumes it.
  */
 @Service
 public class ShotRunner {
@@ -33,6 +35,7 @@ public class ShotRunner {
     private final AttendanceRepository attendances;
     private final MatchRules rules;
     private final Clock clock;
+    private final ShotPlayback playback;
     private final Executor executor;
     /** Match of each shot queued or being simulated by this process. */
     private final Map<UUID, UUID> simulating = new ConcurrentHashMap<>();
@@ -40,13 +43,13 @@ public class ShotRunner {
     /** @param executor needs no queue limit: there is at most one pending shot per match */
     public ShotRunner(
             MatchCoordinator coordinator, ShotRepository shots, AttendanceRepository attendances, MatchRules rules,
-            Clock clock,
-            @Qualifier("applicationTaskExecutor") Executor executor) {
+            Clock clock, ShotPlayback playback, @Qualifier("simulationExecutor") Executor executor) {
         this.coordinator = coordinator;
         this.shots = shots;
         this.attendances = attendances;
         this.rules = rules;
         this.clock = clock;
+        this.playback = playback;
         this.executor = executor;
     }
 
@@ -69,8 +72,8 @@ public class ShotRunner {
     }
 
     /**
-     * Simulates again a shot whose simulation was lost, in the current thread. Does nothing if this process is
-     * already simulating it.
+     * Simulates again a shot whose simulation was lost, in the current thread and without showing it: the players
+     * already waited for it. Does nothing if this process is already simulating it.
      *
      * @param match checkpoint created by this shot
      * @throws UnrecoverableShotException if it cannot be simulated; any other failure may be temporary
@@ -80,10 +83,15 @@ public class ShotRunner {
             return;
         }
         try {
-            run(shotId, match);
+            run(shotId, match, ShotPlayback.IMMEDIATE);
         } finally {
             simulating.remove(shotId);
         }
+    }
+
+    /** Latest positions shown of the match, which belong to the shot named in them. */
+    Optional<ShotFrame> latestFrame(UUID matchId) {
+        return playback.latestFrame(matchId);
     }
 
     /** Whether a shot of the match is queued or being simulated by this process. */
@@ -115,25 +123,30 @@ public class ShotRunner {
 
     private void runAccepted(UUID shotId, Match match) {
         try {
-            run(shotId, match);
+            run(shotId, match, playback);
+        } catch (CancellationException exception) {
+            LOG.info("The simulation of shot {} of match {} stopped with the server", shotId, match.id());
         } catch (RuntimeException exception) {
             LOG.error("Could not settle shot {} of match {}; it stays accepted", shotId, match.id(), exception);
         } finally {
+            playback.finished(shotId, match.id());
             simulating.remove(shotId);
         }
     }
 
-    private void run(UUID shotId, Match match) {
-        if (settle(shotId, match, simulate(match)).isEmpty()) {
+    private void run(UUID shotId, Match match, ShotPlayback pace) {
+        if (settle(shotId, match, simulate(shotId, match, pace)).isEmpty()) {
             LOG.warn("Ignored a late result of shot {} of match {}", shotId, match.id());
         }
     }
 
-    private ShotSimulation simulate(Match match) {
+    private ShotSimulation simulate(UUID shotId, Match match, ShotPlayback pace) {
         try {
             ShotSimulation simulation = match.engine(rules).simulate(match.state());
-            simulation.runToEnd();
+            pace.play(shotId, match, simulation);
             return simulation;
+        } catch (CancellationException exception) {
+            throw exception;
         } catch (RuntimeException exception) {
             throw new UnrecoverableShotException(match.id(), exception);
         }

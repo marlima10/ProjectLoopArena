@@ -264,6 +264,7 @@ class WebSocketIT {
             broker.convertAndSend(events, "after");
             broker.convertAndSendToUser(guest.toString(), "/queue/notifications", "still connected");
 
+            assertThat(staying.receive().body()).contains("PLAYER_LEFT");
             assertThat(staying.receive().body()).isEqualTo("after");
             assertThat(leaving.receive().body()).isEqualTo("still connected");
             assertThat(leaving.hasNoFrame()).isTrue();

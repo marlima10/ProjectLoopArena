@@ -13,6 +13,7 @@ import br.com.discstrike.match.application.AttendanceRepository;
 import br.com.discstrike.match.application.MatchCoordinator;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.MatchService;
+import br.com.discstrike.match.application.ShotPlayback;
 import br.com.discstrike.match.application.ShotRepository;
 import br.com.discstrike.match.application.ShotRunner;
 import br.com.discstrike.match.application.ShotService;
@@ -70,7 +71,8 @@ class ShotRecoverySchedulerIT {
         Clock clock = Clock.systemUTC();
         MatchService starting = new MatchService(rooms, matches, engine, rules, physics, () -> Team.RED, clock);
         UUID match = transaction.execute(_ -> starting.start(room, red)).id();
-        ShotRunner stopped = new ShotRunner(coordinator, shots, attendances, rules, clock, _ -> { });
+        ShotRunner stopped = new ShotRunner(coordinator, shots, attendances, rules, clock, ShotPlayback.IMMEDIATE,
+                _ -> { });
         UUID shot = new ShotService(coordinator, shots, attendances, stopped, rules, clock).launch(match, red,
                 new LaunchRequest(UUID.randomUUID(), 0, new BigDecimal("125"), new BigDecimal("635"), BigDecimal.ZERO,
                         new BigDecimal("3"), BigDecimal.ZERO)).shotId();

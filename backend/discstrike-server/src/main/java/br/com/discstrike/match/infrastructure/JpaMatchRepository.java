@@ -2,6 +2,8 @@ package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.match.MatchState;
 import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.match.application.MatchEventsStored;
+import br.com.discstrike.match.application.MatchReadRepository.StoredEvent;
 import br.com.discstrike.match.application.MatchRepository;
 import br.com.discstrike.match.application.StaleMatchStateException;
 import br.com.discstrike.match.application.UnreadableMatchException;
@@ -13,10 +15,12 @@ import br.com.discstrike.match.domain.MatchTransition;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,10 +30,12 @@ class JpaMatchRepository implements MatchRepository {
 
     private final EntityManager entities;
     private final JsonMapper json;
+    private final ApplicationEventPublisher events;
 
-    JpaMatchRepository(EntityManager entities, JsonMapper json) {
+    JpaMatchRepository(EntityManager entities, JsonMapper json, ApplicationEventPublisher events) {
         this.entities = entities;
         this.json = json;
+        this.events = events;
     }
 
     @Override
@@ -198,10 +204,14 @@ class JpaMatchRepository implements MatchRepository {
                 match, lastSettledShot.orElse(null), json.writeValueAsString(CheckpointDocument.of(match.state())),
                 occurredAt));
         long eventSeq = transition.firstEventSeq();
+        List<StoredEvent> stored = new ArrayList<>();
         for (MatchEvent event : transition.events()) {
             MatchEventDocument document = MatchEventDocument.of(event);
-            entities.persist(new MatchEventEntity(
-                    match, eventSeq++, document.type(), json.writeValueAsString(document.payload()), occurredAt));
+            MatchEventEntity entity = new MatchEventEntity(
+                    match, eventSeq++, document.type(), json.writeValueAsString(document.payload()), occurredAt);
+            entities.persist(entity);
+            stored.add(entity.toStored());
         }
+        events.publishEvent(new MatchEventsStored(match.id(), match.roomId(), stored));
     }
 }

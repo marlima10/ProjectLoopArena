@@ -27,6 +27,10 @@ public record MatchView(Match match, Optional<Simulation> simulation) {
         FAILED_RECOVERY
     }
 
-    /** @param acceptedAt when the shot and the checkpoint were stored */
-    public record Simulation(UUID shotId, SimulationStatus status, Instant acceptedAt) {}
+    /**
+     * @param acceptedAt when the shot and the checkpoint were stored
+     * @param latestFrame current positions; empty before the first frame and while nobody simulates the shot
+     */
+    public record Simulation(
+            UUID shotId, SimulationStatus status, Instant acceptedAt, Optional<ShotFrame> latestFrame) {}
 }

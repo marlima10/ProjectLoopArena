@@ -11,10 +11,12 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** New events keep the payload schema version of the database default, 1. */
 @Entity
 @Table(name = "match_event")
 class MatchEventEntity {
+
+    /** Format of the payloads written by this server. */
+    private static final short SCHEMA_VERSION = 1;
 
     @Id
     private UUID id;
@@ -26,7 +28,7 @@ class MatchEventEntity {
     private long stateVersion;
     @Column(name = "event_type", nullable = false)
     private String eventType;
-    @Column(name = "schema_version", insertable = false, updatable = false)
+    @Column(name = "schema_version", nullable = false)
     private short schemaVersion;
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
@@ -44,6 +46,7 @@ class MatchEventEntity {
         this.eventSeq = eventSeq;
         stateVersion = match.stateVersion();
         this.eventType = eventType;
+        schemaVersion = SCHEMA_VERSION;
         payload = payloadJson;
         this.occurredAt = occurredAt;
     }

@@ -4,7 +4,7 @@ Transporte WSS, Spring WebSocket + STOMP, usando sessão autenticada na mesma or
 
 ## Conexão e autorização
 
-O transporte, a autorização e a presença funcionam desde a tarefa 5.1. A publicação dos eventos e frames descritos abaixo fica para a tarefa 5.2.
+O transporte, a autorização e a presença funcionam desde a tarefa 5.1; a publicação dos eventos e frames, desde a 5.2.
 
 1. Autenticar por OIDC, obter sessão e `GET /api/v1/auth/csrf`.
 2. Abrir o WebSocket em `/ws`, na mesma origem. O handshake exige a sessão (401 sem ela) e um cabeçalho `Origin` igual à origem de `APP_BASE_URL` (403 se for outro ou faltar).
@@ -54,10 +54,10 @@ O tráfego do WebSocket não renova a sessão: ela expira após 30 minutos sem p
 
 | SUBSCRIBE | Escopo |
 |---|---|
-| /topic/rooms/{roomId}/events | Só membros da sala. Quem sai deixa de receber, mesmo sem cancelar a assinatura |
-| /topic/matches/{matchId}/events | Eventos duráveis da partida, só para os dois jogadores |
+| /topic/rooms/{roomId}/events | Mudanças da sala e o início da partida. Só membros da sala. Quem sai deixa de receber, mesmo sem cancelar a assinatura |
+| /topic/matches/{matchId}/events | Eventos duráveis da partida e avisos efêmeros, só para os dois jogadores |
 | /topic/matches/{matchId}/frames | Snapshots efêmeros de simulação, só para os dois jogadores |
-| /user/queue/notifications | Notificações da sessão/usuário |
+| /user/queue/notifications | Notificações da sessão/usuário (ainda sem uso) |
 | /user/queue/errors | Erros de transporte relacionados ao usuário que não encerram a conexão (ainda sem uso) |
 
 Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby público. Espectadores são futura capacidade com autorização e política próprias.
@@ -77,14 +77,73 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 }
 ```
 
-`eventSeq`: crescente por partida, apenas eventos duráveis. `stateVersion`: versão oficial incrementada em commits de transição, pode ser igual para vários eventos no mesmo commit. `eventId`: UUID único. Eventos de sala usam roomId, roomVersion e sequência da sala (não a da partida).
+`eventSeq`: crescente por partida, apenas eventos duráveis. `stateVersion`: versão oficial incrementada em commits de transição, pode ser igual para vários eventos no mesmo commit. `eventId`: UUID único.
+
+O envelope é o mesmo de `GET /matches/{matchId}/events`, com os mesmos valores. A ordem dos campos dentro de `payload` pode mudar.
+
+### Publicação
+
+- Cada evento sai depois do commit que o gravou, na ordem de `eventSeq`. Uma transação desfeita não publica nada.
+- O servidor não publica de novo. Se ele cair entre o commit e a publicação, ou se o cliente estiver desconectado, o evento só chega por REST.
+- Uma conexão recebe as mensagens na ordem em que foram publicadas, mesmo em destinos diferentes: SHOT_STARTED, os frames do lançamento e só então SHOT_SETTLED ou SHOT_VOIDED. Conexões diferentes não têm ordem entre si.
+
+### Mensagens sem `eventSeq`
+
+Eventos de sala, avisos de presença e MATCH_RECOVERING não são gravados e não aparecem em `GET events`. Não têm `eventId`, `eventSeq` nem `stateVersion`, e **não podem alterar o último `eventSeq` guardado pelo cliente**. Uma mensagem perdida não deixa lacuna visível: o estado atual está no GET da sala ou da partida.
+
+Aviso da partida, em `/topic/matches/{matchId}/events`:
+
+```json
+{
+  "schemaVersion":1,
+  "type":"PLAYER_DISCONNECTED",
+  "matchId":"d85a8f71-56c5-4ae9-9f0a-d2e53f28de34",
+  "serverTime":"2026-12-30T14:00:10Z",
+  "payload":{"playerId":"7c1d9b52-1f0d-4f0e-9a57-5d0a3a6b8e21","graceDeadlineAt":"2026-12-30T14:01:10Z"}
+}
+```
+
+| Tipo | Payload | Quando sai |
+|---|---|---|
+| PLAYER_DISCONNECTED | `playerId`, `graceDeadlineAt` | Uma ausência começou. Em `graceDeadlineAt` exato já é tarde para voltar |
+| PLAYER_RECONNECTED | `playerId` | A ausência terminou a tempo. A primeira assinatura de quem não estava ausente e o retorno tardio não geram aviso |
+| MATCH_RECOVERING | `shotId`, `status` | `RECOVERING`: a retomada de um lançamento falhou e será repetida; sai uma vez por lançamento, e pode sair de novo se o servidor reiniciar. `FAILED_RECOVERY`: a partida ficou parada, à espera de recuperação manual |
+
+`status` tem o sentido de `simulation.status` do snapshot. Uma retomada que dá certo na primeira tentativa não gera aviso. O snapshot REST não informa quem está ausente.
+
+Evento de sala, em `/topic/rooms/{roomId}/events`:
+
+```json
+{
+  "schemaVersion":1,
+  "type":"PLAYER_JOINED",
+  "roomId":"5d0f2c7e-6a43-4a55-9a53-0d1f6d1c2b11",
+  "roomVersion":1,
+  "serverTime":"2026-12-30T13:58:00Z",
+  "payload":{
+    "member":{"playerId":"7c1d9b52-1f0d-4f0e-9a57-5d0a3a6b8e21","seat":2,"ready":false},
+    "status":"OPEN",
+    "ownerPlayerId":"0b8e8f0a-3f0e-4c65-8a59-2f2c0f8f7a10",
+    "members":[{"playerId":"0b8e8f0a-3f0e-4c65-8a59-2f2c0f8f7a10","seat":1,"ready":false},
+               {"playerId":"7c1d9b52-1f0d-4f0e-9a57-5d0a3a6b8e21","seat":2,"ready":false}]
+  }
+}
+```
+
+- `status`, `ownerPlayerId` e `members` são o estado completo depois da mudança. `member` é quem a causou; em PLAYER_LEFT, como estava antes de sair.
+- `roomVersion` é o `version` do GET da sala. Duas mudanças quase simultâneas podem chegar trocadas: aplique só versões maiores que a atual. Pode haver saltos, porque o início da partida e a troca de convite também mudam a versão.
+- O nome não é enviado; busque-o no GET da sala. O convite também não.
+- Quando a partida termina, a sala reabre e sai READY_CHANGED com `member` nulo, `status` `OPEN` e ninguém pronto.
+- Repetir uma prontidão igual ou entrar de novo na mesma sala não muda nada e não gera evento.
+
+**MATCH_STARTED na sala.** O convidado ainda não conhece o `matchId` quando a partida começa. Por isso o mesmo evento durável da partida, com o envelope e o `eventId` dela, sai também no destino da sala. Ele não usa o envelope de sala: tem `matchId` e não tem `roomId` nem `roomVersion`. Ao recebê-lo, o cliente assina os destinos da partida e busca o snapshot. Quem o perder encontra a partida em `GET /players/me/matches`.
 
 ## Tipos de evento
 
 | Tipo | Persistência | Payload essencial |
 |---|---|---|
-| PLAYER_JOINED / PLAYER_LEFT / READY_CHANGED | estado da sala | roomId, member, ready/status, roomVersion |
-| MATCH_STARTED | durável | snapshot inicial no formato do REST, com jogadores e sem `displayName` |
+| PLAYER_JOINED / PLAYER_LEFT / READY_CHANGED | efêmero, com o estado da sala | member, status, ownerPlayerId, members |
+| MATCH_STARTED | durável; sai também na sala | snapshot inicial no formato do REST, com jogadores e sem `displayName` |
 | TURN_STARTED | durável | team, playerId, deadlineAt, shotLimitPerTeam |
 | SHOT_STARTED | durável | shotId, team, attempt; o commandId não entra no evento gravado, pois os dois jogadores o recebem |
 | GAME_STATE_UPDATED | efêmero | shotId, frameSeq, tick, discos |
@@ -96,8 +155,8 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
 | ROUND_READY_CHANGED | durável | roundNumber, roundReady por equipe |
 | ROUND_STARTED | durável | number, redSide, starterTeam |
 | MATCH_FINISHED | durável | winnerTeam nullable, endReason, roundWins |
-| PLAYER_DISCONNECTED / PLAYER_RECONNECTED | evento/status de presença | playerId público, graceDeadlineAt, conforme política |
-| MATCH_RECOVERING | status, não gravado; por enquanto só no snapshot REST, em `simulation.status` | motivo genérico e possibilidade de retry |
+| PLAYER_DISCONNECTED / PLAYER_RECONNECTED | efêmero | playerId; graceDeadlineAt só no primeiro |
+| MATCH_RECOVERING | efêmero; o estado atual está no snapshot REST, em `simulation.status` | shotId, status |
 
 ### Eventos do fim de uma tentativa
 
@@ -136,7 +195,7 @@ Payloads:
 
 O início da partida grava, nesta ordem e com `stateVersion` 0, MATCH_STARTED (`eventSeq` 1), ROUND_STARTED (2) e TURN_STARTED (3). O snapshot de MATCH_STARTED já reflete os três; `roundReady`, `winnerTeam`, `endReason` e `simulation`, acrescentados na tarefa 4.5, são sempre nulos nele e podem faltar em eventos mais antigos. O nome do jogador não entra em evento gravado, porque pode mudar.
 
-A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST. Eventos de presença podem ser tratados como efêmeros se a política final não exigir persistência; não misturá-los com eventSeq durável sem registrar no banco.
+A cada transição que o cliente precisa aplicar, enviar versão + campos absolutos necessários, ou sinalizar recuperação pelo snapshot REST.
 
 ### Presença
 
@@ -149,7 +208,7 @@ A regra dos 60 s (ADR 016) fica em `AttendanceService`, que não conhece o STOMP
 - Quem nunca assinou a partida conta como presente.
 - **Parada normal do servidor:** fechar as conexões nesse momento não conta como ausência, porque não foram os jogadores que saíram. Depois do reinício, quem não voltar continua contando como presente, como já ocorre após uma queda do processo; os prazos de 45 s e 60 s seguem valendo.
 
-Para a tarefa 5.2: `disconnected` devolve o `graceDeadlineAt` de PLAYER_DISCONNECTED, ou vazio se a partida já acabou, e `reconnected` devolve a partida, que pode ter acabado de terminar. Hoje o transporte ignora os dois. Esses eventos não são gravados. Publique só depois do commit: a entrega de um evento de sala consulta o banco, em outra thread, para conferir se o destinatário ainda é membro.
+`AttendanceService` publica PLAYER_DISCONNECTED e PLAYER_RECONNECTED depois do commit da ausência, e só quando ela muda. A conexão que causou a ausência não recebe o aviso se já terminou.
 
 ### Frame efêmero
 
@@ -167,14 +226,30 @@ Para a tarefa 5.2: `disconnected` devolve o `graceDeadlineAt` de PLAYER_DISCONNE
 }
 ```
 
-Unidades no transporte: mm, mm/s, grau, grau/s. `frameSeq` monotônico por shotId. Snapshots completos a aproximadamente 20 Hz (a cada 9 ticks de 180 Hz), renderização Canvas em até 60 fps com interpolação transformacional, não física autoritativa do cliente. Não aumentar frames persistidos. Tratar consumidores lentos pela substituição/descarte de frames antigos, preservando transições duráveis.
+Unidades no transporte: mm, mm/s, grau, grau/s. Renderização Canvas em até 60 fps com interpolação transformacional, não física autoritativa do cliente. Nenhum frame é gravado.
+
+- A simulação corre no tempo real de 180 ticks/s, com um frame a cada 9 ticks, cerca de 20 por segundo. `discs` traz todos os discos da mesa, inclusive os parados.
+- `frameSeq` recomeça em 1 a cada `shotId` e `tick` é sempre `frameSeq` × 9. O intervalo entre dois frames é `tick`/180 s, mais estável que a diferença de chegada.
+- **Lacunas em `frameSeq` são normais.** O servidor pula um frame se já passou a vez dele, e não o envia a uma conexão que ainda está recebendo uma mensagem anterior. Eventos nunca são descartados assim; se a conexão exceder os limites de envio, ela é fechada, e o cliente se recupera por REST.
+- Não há frame do instante zero, que está em `simulation.checkpoint.discs`, nem da posição final, que vem em SHOT_SETTLED no momento em que os discos param. Um lançamento muito curto pode não ter nenhum frame.
+- Um lançamento retomado depois de uma falha é calculado de uma vez, sem novos frames. O cliente vê os frames pararem e depois recebe o resultado.
 
 ## Reconexão e ordenação
 
 - Assinar eventos e frames autorizados; durante GET snapshot, guardar eventos recebidos em buffer. Aplicar snapshot e descartar eventos com eventSeq <= lastEventSeq. Aplicar posteriores em ordem; lacuna, diferença não conciliável de stateVersion ou histórico expirado exige novo snapshot ou GET eventos.
 - Para frames, descartar shotId antigo, versões inferiores e frameSeq repetido/menor. Ignorar frames de lance já liquidado. Limitar extrapolação e congelar visual em atraso; placar oficial só de estado durável.
 - GET `/matches/{matchId}/events` devolve o mesmo envelope dos eventos duráveis, sem lacunas; 410 `EVENT_HISTORY_EXPIRED` exige novo snapshot. `serverTime` é o momento em que o evento ocorreu.
-- Se GET snapshot estiver em SIMULATING, usar frameSeq/shotId para iniciar interpolação ou aguardar próximos frames. Sem frame, `discs` é nulo e `simulation` traz o estado do lançamento e o checkpoint de onde ele partiu, que não é a posição atual ([API_REST.md](API_REST.md)). A interface deve informar desconexão/recuperação, não inventar resultado.
+- Se GET snapshot estiver em SIMULATING, `frameSeq` e `discs` trazem o frame mais recente do `shotId` em andamento: usar para iniciar a interpolação e descartar frames com `frameSeq` menor ou igual. Sem frame, os dois são nulos e `simulation` traz o estado do lançamento e o checkpoint de onde ele partiu, que não é a posição atual ([API_REST.md](API_REST.md)). A interface deve informar desconexão/recuperação, não inventar resultado.
 - Se resposta HTTP 202 se perder, reenviar mesmo commandId e mesmos dados; não criar outro comando. GET do shot confirma o estado.
 - Relógio da UI é estimado por serverTime/deadlineAt, não decrementar a autoridade do servidor. Comandos após deadline são recusados/consumidos conforme regra de timeout.
+- Ao receber MATCH_RECOVERING, ou se os frames pararem sem resultado, buscar o snapshot e mostrar `simulation.status`.
 - Testar perda, duplicação, atraso, expiração de sessão, assinatura não autorizada e recuperação entre commit e publicação. Broker interno é single-node, sem garantia de replay; REST é caminho de reconciliação.
+
+## Integração para a tarefa 5.4
+
+1. Na sala, assinar `/topic/rooms/{roomId}/events` e depois buscar `GET /rooms/{roomId}`; aplicar eventos de `roomVersion` maior. Tratar MATCH_STARTED à parte, pelo `matchId`.
+2. Na partida, assinar `/events` e `/frames`, guardar o que chegar, buscar `GET /matches/{matchId}` e só então aplicar os eventos com `eventSeq` maior que `lastEventSeq`.
+3. Separar as mensagens de `/events` pela presença de `eventSeq`: com ele, evento durável; sem ele, aviso.
+4. Aceitar um frame só se `shotId` e `stateVersion` forem os do lançamento em andamento e `frameSeq` for maior que o último. Ao receber SHOT_SETTLED ou SHOT_VOIDED, usar os `discs` do evento e ignorar os frames daquele `shotId`.
+5. Interpolar entre dois frames pelo `tick`, com um pequeno buffer, tolerando lacunas.
+6. Placar, vez e prazo vêm só de eventos duráveis e do snapshot; o relógio usa `serverTime` e `deadlineAt`.

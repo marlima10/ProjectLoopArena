@@ -39,6 +39,7 @@ final class StompTestClient implements AutoCloseable {
         private final BlockingQueue<Frame> frames = new LinkedBlockingQueue<>();
         private final CompletableFuture<Integer> closed = new CompletableFuture<>();
         private final StringBuilder partial = new StringBuilder();
+        private volatile boolean reading = true;
 
         @Override
         public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
@@ -50,7 +51,9 @@ final class StompTestClient implements AutoCloseable {
                 }
                 partial.setLength(0);
             }
-            socket.request(1);
+            if (reading) {
+                socket.request(1);
+            }
             return null;
         }
 
@@ -115,6 +118,16 @@ final class StompTestClient implements AutoCloseable {
             throw new AssertionError("No frame arrived");
         }
         return frame;
+    }
+
+    /** From here on the client takes nothing from the network, as one whose connection is stuck. */
+    void stopReading() {
+        inbox.reading = false;
+    }
+
+    void resumeReading() {
+        inbox.reading = true;
+        socket.request(1);
     }
 
     boolean hasNoFrame() {

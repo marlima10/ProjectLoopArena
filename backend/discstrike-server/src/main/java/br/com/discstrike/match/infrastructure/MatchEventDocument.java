@@ -18,6 +18,8 @@ import java.util.UUID;
  */
 record MatchEventDocument(String type, Object payload) {
 
+    static final String MATCH_STARTED = "MATCH_STARTED";
+
     /** The only reason to void a shot (ADR 019). */
     private static final String VOID_REASON = EndReason.PHYSICS_FAILURE.name();
 
@@ -42,7 +44,7 @@ record MatchEventDocument(String type, Object payload) {
     static MatchEventDocument of(MatchEvent event) {
         return switch (event) {
             case MatchEvent.MatchStarted(var initial) -> new MatchEventDocument(
-                    "MATCH_STARTED", MatchSnapshot.of(
+                    MATCH_STARTED, MatchSnapshot.of(
                             new MatchView(initial, Optional.empty()), Map.of(), initial.startedAt()));
             case MatchEvent.RoundStarted round -> new MatchEventDocument("ROUND_STARTED", round);
             case MatchEvent.TurnStarted turn -> new MatchEventDocument("TURN_STARTED", turn);

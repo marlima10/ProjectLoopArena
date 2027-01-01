@@ -25,7 +25,7 @@
 - Cada SUBSCRIBE é conferido no banco: membro da sala ou participante da partida. Destinos são comparados por inteiro, sem curingas. Recurso alheio e inexistente têm a mesma resposta.
 - Eventos de sala têm o vínculo conferido de novo a cada entrega, depois da espera na fila de envio, porque o jogador pode sair depois de assinar. Os jogadores de uma partida não mudam.
 - O cliente não publica: tudo o que não é CONNECT, SUBSCRIBE, UNSUBSCRIBE, DISCONNECT ou heartbeat é recusado.
-- Logout, expiração e novo login na mesma sessão fecham as conexões que ela abriu. A validade da sessão também é conferida a cada frame recebido e antes de entregar cada evento ou frame, depois da espera na fila de envio.
+- Logout, expiração e novo login na mesma sessão fecham as conexões que ela abriu. A validade da sessão também é conferida a cada frame recebido e antes de entregar cada evento ou frame, depois da espera na fila de envio. Uma conexão encerrada não recebe mais nada.
 - As filas `/user/queue/*` usam o ID do jogador, não o identificador do Keycloak, que não chega ao cliente.
 - Erros não mostram mensagens internas. Há limites de conexões, assinaturas, frames, tamanho e cliente lento ([WEBSOCKET.md](WEBSOCKET.md)).
 

@@ -11,11 +11,14 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
  * Players who give up, leave or come back (ADR 016). During a simulation the fact is only stored: {@link ShotRunner}
  * applies it together with the result of the shot.
+ *
+ * <p>An absence that starts or ends is announced in a {@link PresenceChanged}.
  *
  * <p>The transport tells who left and who came back; it must do so only for players it already authorized, and only
  * when the last connection of the player to the match is gone. Every method is safe to repeat, and none does
@@ -28,13 +31,16 @@ public class AttendanceService {
     private final AttendanceRepository attendances;
     private final DeadlinePolicy deadlines;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public AttendanceService(
-            MatchCoordinator coordinator, AttendanceRepository attendances, DeadlinePolicy deadlines, Clock clock) {
+            MatchCoordinator coordinator, AttendanceRepository attendances, DeadlinePolicy deadlines, Clock clock,
+            ApplicationEventPublisher events) {
         this.coordinator = coordinator;
         this.attendances = attendances;
         this.deadlines = deadlines;
         this.clock = clock;
+        this.events = events;
     }
 
     @FunctionalInterface
@@ -99,6 +105,10 @@ public class AttendanceService {
             Attendance after = change.apply(before, team, now);
             if (!after.equals(before)) {
                 attendances.save(matchId, after);
+            }
+            Optional<Instant> returnDeadline = after.returnDeadline(team);
+            if (!returnDeadline.equals(before.returnDeadline(team))) {
+                events.publishEvent(new PresenceChanged(matchId, playerId, returnDeadline, now));
             }
             return endIfDecided(match, after.departureAfter(before, now), now);
         });

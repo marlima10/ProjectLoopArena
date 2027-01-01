@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.util.concurrent.Executor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -24,8 +25,9 @@ class ShotRecoveryConfiguration {
     @Bean
     ShotRecovery shotRecovery(
             ShotRepository shots, MatchRepository matches, MatchCoordinator coordinator, ShotRunner runner,
-            PhysicsConfig physics, Clock clock, @Qualifier("applicationTaskExecutor") Executor executor) {
-        return new ShotRecovery(shots, matches, coordinator, runner, physics, clock, executor);
+            PhysicsConfig physics, Clock clock, ApplicationEventPublisher events,
+            @Qualifier("applicationTaskExecutor") Executor executor) {
+        return new ShotRecovery(shots, matches, coordinator, runner, physics, clock, events, executor);
     }
 
     @Bean

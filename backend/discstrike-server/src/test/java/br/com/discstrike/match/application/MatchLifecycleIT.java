@@ -1019,7 +1019,7 @@ class MatchLifecycleIT {
     }
 
     private AttendanceService attendance() {
-        return new AttendanceService(coordinator, attendances, policy(), clock);
+        return new AttendanceService(coordinator, attendances, policy(), clock, _ -> { });
     }
 
     private MatchDeadlines deadlines() {
@@ -1041,13 +1041,15 @@ class MatchLifecycleIT {
 
     private ShotReceipt launch(Team team, String power, long version) {
         return launch(team, power, version, new ShotRunner(coordinator, shots, attendances, rules, clock,
+                ShotPlayback.IMMEDIATE,
                 Runnable::run));
     }
 
     /** The simulation only runs when the test asks. */
     private void launchLater(Team team, String power, List<Runnable> simulation) {
         launch(team, power, current().stateVersion(),
-                new ShotRunner(coordinator, shots, attendances, rules, clock, simulation::add));
+                new ShotRunner(coordinator, shots, attendances, rules, clock, ShotPlayback.IMMEDIATE,
+                        simulation::add));
     }
 
     private ShotReceipt launch(Team team, String power, long version, ShotRunner runner) {
@@ -1057,7 +1059,8 @@ class MatchLifecycleIT {
 
     private ShotService shotService() {
         return new ShotService(coordinator, shots, attendances,
-                new ShotRunner(coordinator, shots, attendances, rules, clock, Runnable::run), rules, clock);
+                new ShotRunner(coordinator, shots, attendances, rules, clock, ShotPlayback.IMMEDIATE,
+                        Runnable::run), rules, clock);
     }
 
     private static LaunchRequest request(Team team, String power, long version) {
