@@ -4,7 +4,10 @@ import { Update, readUpdates } from './reading';
 
 describe('readUpdates', () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   const failure = (status: number) => throwError(() => new HttpErrorResponse({ status }));
 
@@ -41,11 +44,14 @@ describe('readUpdates', () => {
     expect(updates).toEqual([{ value: 'new' }]);
   });
 
-  it('repeats the read while the server fails or does not answer', () => {
+  it('repeats the read while the server fails or does not answer, waiting longer each time', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
     const answers = [failure(503), NEVER, of('state')];
     const { requests, updates } = follow(() => answers.shift() ?? NEVER);
     requests.next();
-    vi.advanceTimersByTime(2_000 + 10_000 + 2_000);
+    vi.advanceTimersByTime(1_000 + 10_000 + 1_999);
+    expect(updates).toHaveLength(2);
+    vi.advanceTimersByTime(1);
 
     expect(updates).toEqual([
       { problem: expect.objectContaining({ status: 503 }) as unknown },

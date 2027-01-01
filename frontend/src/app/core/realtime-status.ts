@@ -5,12 +5,13 @@ import { Realtime } from './realtime';
 @Component({
   selector: 'app-realtime-status',
   template: `
-    @if (realtime.status() === 'lost') {
+    @if (interrupted()) {
       <div class="notice failed">
         <p role="alert">
-          A conexão em tempo real caiu. O que está na tela pode estar desatualizado.
+          A conexão em tempo real caiu. Estamos tentando reconectar, e o que está na tela pode estar
+          desatualizado.
         </p>
-        <button type="button" (click)="realtime.reconnect()">Reconectar</button>
+        <button type="button" (click)="realtime.reconnect()">Reconectar agora</button>
       </div>
     } @else {
       <p class="status" role="status">{{ text() }}</p>
@@ -40,6 +41,11 @@ export class RealtimeStatusLine {
   readonly syncing = input(false);
 
   protected readonly realtime = inject(Realtime);
+  /** One notice for all the attempts, so it is not announced again at each of them. */
+  protected readonly interrupted = computed(() => {
+    const status = this.realtime.status();
+    return status === 'lost' || status === 'reconnecting';
+  });
   protected readonly text = computed(() => {
     switch (this.realtime.status()) {
       case 'connecting':

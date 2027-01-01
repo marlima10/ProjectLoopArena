@@ -6,7 +6,7 @@
 
 Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetivo desta etapa é transformar o simulador HTML 0.3 em um jogo multiplayer online, com física e regras executadas pelo servidor.
 
-**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. A interface acompanha salas e partidas por WebSocket/STOMP, com placar e relógio do servidor. A reconexão automática está em desenvolvimento.
+**Estado:** o backend já executa partidas, liquida lançamentos e recupera comandos aceitos após reinício. O ambiente local usa Docker, PostgreSQL e Keycloak. A interface acompanha salas e partidas por WebSocket/STOMP, com placar e relógio do servidor. A interface se reconecta automaticamente e recupera o estado oficial.
 
 ## Documentos
 
@@ -43,13 +43,13 @@ O simulador HTML 0.3 está na raiz, em [moledodejogo.html](moledodejogo.html). P
 | Servidor (`backend/discstrike-server`) | Login, perfil, salas e partidas, com lançamentos, prazos, resultados, consultas REST e recuperação após falha. WebSocket autenticado, com presença, eventos duráveis publicados após o commit e frames completos a cerca de 20 Hz |
 | Ambiente local no `docker-compose.yml` | Interface, servidor, PostgreSQL e Keycloak |
 | Frontend Angular (`frontend`) | Login, perfil, lobby, salas e partida com controles Canvas por mouse, toque e teclado |
-| Sincronização da interface em tempo real | Eventos e frames via STOMP, com snapshots REST, interpolação no Canvas e reconexão manual |
+| Sincronização da interface em tempo real | Eventos e frames via STOMP, com snapshots REST, interpolação no Canvas, reconexão automática e recuperação por REST |
 
 O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platform/tasks.md).
 
 ## Próxima ação
 
-Implementar reconexão automática, recuperação de eventos e reenvio idempotente de lançamentos (tarefa 5.5).
+Validar a partida em dois contextos de navegador, incluindo reconexão, teclado, toque e autorização (tarefa 5.6).
 
 ## Build e testes do backend
 

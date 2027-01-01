@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, firstValueFrom, switchMap, tap } from 'rxjs';
+import { Observable, Subject, firstValueFrom, switchMap, tap, timeout } from 'rxjs';
 import { Session } from '../../auth/session';
 import { Problem, isTransient, problemOf } from '../../core/problem';
+import { RESPONSE_LIMIT_MS } from '../../core/reading';
 import { LaunchIntent, NEUTRAL_INTENT, launchPosition, looksOccupied } from './launch-intent';
 import { MatchApi, MatchProgress, ShotCommand } from './match-api';
 import { Absence, MatchFeed, MatchUpdate } from './match-feed';
@@ -14,7 +15,10 @@ export interface Notice {
   readonly failed: boolean;
 }
 
-/** A command stays here until the official state moves past the version it was made for. */
+/**
+ * A command stays here, unchanged, until the official state moves past the version it was made for: the server took
+ * it, or the turn ended and it can no longer be accepted.
+ */
 interface SentShot {
   readonly command: ShotCommand;
   readonly status: 'sending' | 'accepted' | 'unanswered';
@@ -114,7 +118,10 @@ export class MatchStore {
     }
   }
 
-  /** Sends the intent. After a lost answer, sends the same command again, which the server runs only once. */
+  /**
+   * Sends the intent, always by an action of the player. After a lost answer, sends the same command again, which the
+   * server runs only once.
+   */
   async launch(): Promise<void> {
     const snapshot = this.current();
     const command = this.sentShot()?.command ?? this.newCommand();
@@ -124,20 +131,12 @@ export class MatchStore {
     this.currentNotice.set(null);
     this.sentShot.set({ command, status: 'sending' });
     try {
-      await firstValueFrom(this.api.launch(snapshot.matchId, command));
+      await firstValueFrom(
+        this.api.launch(snapshot.matchId, command).pipe(timeout(RESPONSE_LIMIT_MS)),
+      );
       this.settle(command, 'accepted');
     } catch (error) {
-      const problem = problemOf(error);
-      // An event may have shown the result of the command before its answer was lost.
-      const pending = this.sentShot()?.command.commandId === command.commandId;
-      this.settle(command, isTransient(problem) ? 'unanswered' : null);
-      if (!isTransient(problem)) {
-        this.fail(problem.message);
-      } else if (pending) {
-        this.fail(
-          'O servidor não confirmou o lançamento. Envie novamente: ele não será contado duas vezes.',
-        );
-      }
+      this.receiveFailure(command, problemOf(error));
     }
     this.refresh.next();
   }
@@ -223,6 +222,22 @@ export class MatchStore {
     }
   }
 
+  private receiveFailure(command: ShotCommand, problem: Problem): void {
+    if (this.sentShot()?.command.commandId !== command.commandId) {
+      // The official state moved on before this answer came, and it is what counts.
+      return;
+    }
+    if (isRefusal(problem)) {
+      this.settle(command, null);
+      this.fail(problem.message);
+    } else {
+      this.settle(command, 'unanswered');
+      this.fail(
+        'O servidor não confirmou o lançamento. Envie novamente: ele não será contado duas vezes.',
+      );
+    }
+  }
+
   /** The state may have moved on while the request was answered; then there is nothing left to follow. */
   private settle(command: ShotCommand, status: SentShot['status'] | null): void {
     this.sentShot.update((sent) =>
@@ -261,4 +276,12 @@ export class MatchStore {
     this.reading.set(false);
     this.absence.set(null);
   }
+}
+
+/**
+ * The server looks for a repeated command before it checks the rules, so a refusal by them means it was never
+ * accepted. A missing session or CSRF token stops the request earlier and says nothing about the command.
+ */
+function isRefusal(problem: Problem): boolean {
+  return !isTransient(problem) && problem.status !== 401 && problem.status !== 403;
 }

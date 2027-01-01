@@ -247,28 +247,41 @@ Unidades no transporte: mm, mm/s, grau, grau/s. Renderização Canvas em até 60
 
 ## Como a interface usa este protocolo
 
-Implementado na tarefa 5.4, em `frontend/src/app`. Cada aba tem uma só conexão (`core/realtime.ts`), aberta enquanto a sala ou a partida está na tela e mantida por mais 5 s na troca entre elas. A biblioteca é a `@stomp/stompjs`, com a reconexão automática dela desligada.
+Implementado nas tarefas 5.4 e 5.5, em `frontend/src/app`. Cada aba tem uma só conexão (`core/realtime.ts`), aberta enquanto a sala ou a partida está na tela e mantida por mais 5 s na troca entre elas. A biblioteca é a `@stomp/stompjs`, com a reconexão automática dela desligada, porque cada tentativa precisa de um token CSRF novo.
 
 1. Ler a sala ou a partida por REST. Só quem recebeu o estado e participa dele assina, porque uma assinatura recusada fecha a conexão inteira. O visitante de uma sala pública continua por REST, a cada 3 s.
 2. Assinar, guardar o que chegar e ler de novo. Aplicar então só os eventos com `eventSeq` maior que `lastEventSeq`, em ordem.
 3. Na sala, aplicar um evento só se `roomVersion` for a seguinte, o proprietário for o mesmo e os nomes forem conhecidos. Nos demais casos, ler a sala. MATCH_STARTED leva o jogador à partida; se ele se perder e a sala estiver `IN_MATCH`, a interface busca a partida em `GET /players/me/matches` e mostra o link.
-4. Na partida, separar as mensagens de `/events` pela presença de `eventSeq`. Lacuna, tipo desconhecido ou outra `schemaVersion` pedem um novo snapshot. Um snapshot com `lastEventSeq` menor que o atual é ignorado.
+4. Na partida, separar as mensagens de `/events` pela presença de `eventSeq`. Uma lacuna é preenchida com `GET events`, como descrito abaixo. Um snapshot com `lastEventSeq` menor que o atual é ignorado.
 5. Aceitar um frame só se `shotId` e `stateVersion` forem os do lançamento em andamento e `frameSeq` for maior que o último. SHOT_SETTLED e SHOT_VOIDED encerram a animação e valem os `discs` do evento.
 6. Interpolar pelo `tick`, 100 ms atrás do servidor. Sem frame novo, os discos param; nada é extrapolado. Antes do primeiro frame aparece a mesa do início do lançamento. Depois de 1 s sem frames, a tela avisa do atraso e lê o snapshot a cada 2 s, até receber um frame ou o resultado, ou até `FAILED_RECOVERY`.
 7. Estimar a hora do servidor pela mensagem com `serverTime` que chegou com menos atraso. Chegar a zero não muda nada na tela além do relógio.
 
 ### Janela entre a assinatura e a leitura
 
-O servidor não confirma o SUBSCRIBE com RECEIPT, então o cliente só sabe que o enviou. Um evento pode ser gravado depois da leitura REST e publicado antes de a assinatura valer. Se outro evento vier em seguida, a lacuna em `eventSeq` o revela; se ele for o último, ou um evento de sala, nada o denuncia. Por isso a interface lê o estado mais uma vez, 1,5 s depois de assinar.
+O servidor não confirma o SUBSCRIBE com RECEIPT, então o cliente só sabe que o enviou. Um evento pode ser gravado depois da leitura REST e publicado antes de a assinatura valer. Se outro evento vier em seguida, a lacuna em `eventSeq` o revela; se ele for o último, ou um evento de sala, nada o denuncia. Por isso a interface lê o estado de novo 1,5 s, 6 s e 20 s depois de assinar, e então para: ler para sempre manteria viva a sessão de quem se ausentou.
 
-**Resta para a tarefa 5.5** o caso em que o servidor demora mais do que isso para tratar a assinatura: o evento perdido só aparece com o próximo evento, comando ou leitura.
+Na partida há mais uma garantia. Todo prazo vencido gera um evento, então, se `deadlineAt` passar há 2 s sem nenhum, a interface lê o snapshot e repete com espera crescente até o estado mudar. Durante um lançamento, a falta de frames já provoca a leitura. Na sala, que não tem prazo, um evento perdido por um servidor que demore mais de 20 s para tratar a assinatura só aparece com o próximo evento, comando ou reconexão.
 
-### Pontos de integração da tarefa 5.5
+### Reconexão
 
-Hoje, se a conexão cair, a tela avisa e oferece o botão "Reconectar", que faz uma tentativa.
+- Só há tentativas enquanto a sala ou a partida está na tela, uma por vez. Sair da tela, encerrar a sessão ou fechar a aba cancela tudo.
+- A espera começa em até 1 s e dobra até 30 s; metade dela é sorteada. Só volta ao início depois de uma conexão que durou 10 s, para que uma assinatura recusada logo após o CONNECT não gere tentativas seguidas.
+- O retorno da rede, a volta à aba e o botão "Reconectar agora" antecipam a tentativa.
+- Cada tentativa pede um token CSRF novo. Um 401 nesse pedido mostra que a sessão terminou, o que o navegador não informa quando o handshake é recusado: a interface para e leva ao aviso de login. A queda de uma conexão aberta também confere `GET /auth/me`. Durante um logout, nada é tentado até a resposta dele.
+- `FORBIDDEN` não é tratado como falha de rede. A tela cancela a assinatura e lê o recurso por REST; só assina de novo se o servidor ainda o mostrar.
+- Mensagens e fechamentos de uma conexão anterior são ignorados. Depois de reconectar vale a mesma ordem: assinar, guardar o que chegar e ler o snapshot. Até ele ser aplicado, nenhum evento ou frame muda a tela, nem o que seria o próximo do estado antigo. Depois, o que ele já inclui é descartado e o resto segue em ordem.
+- Enquanto só o WebSocket falhar, os pedidos de token renovam a sessão HTTP, no máximo a cada tentativa. Com a conexão aberta não há leitura periódica.
 
-- Reconexão com espera e jitter: chamar `Realtime.reconnect()` quando `status` for `lost`. As telas continuam registradas, são assinadas de novo e refazem a leitura. Toda queda já descarta o token CSRF e confere a sessão em `GET /auth/me`.
-- Lacunas: `MatchSync.incomplete` e `MatchSync.cursor` dizem quando e a partir de onde pedir `GET /matches/{matchId}/events`.
-- Repetição de leituras: `readUpdates` espera 2 s fixos entre tentativas.
-- Comandos: o reenvio com o mesmo `commandId` ainda depende do jogador.
-- Abas ocultas: o navegador pode atrasar os temporizadores e, com eles, o heartbeat do cliente; o servidor então fecha a conexão aos 30 s de silêncio. Reconectar quando a aba voltar a ficar visível.
+### Lacunas de eventos
+
+1. Uma lacuna pede `GET /matches/{matchId}/events` a partir do último evento aplicado, página por página. Há uma leitura por vez: lacunas que surgem durante ela são conferidas quando a resposta chega.
+2. O snapshot substitui esse pedido em caso de 410 `EVENT_HISTORY_EXPIRED`, tipo ou `schemaVersion` desconhecidos, `stateVersion` que não seja a atual nem a seguinte, falha na leitura dos eventos, página que não traga o que faltava ou distância maior que 200 eventos.
+3. No máximo 200 eventos e 40 frames esperam na memória. O que não couber é recuperado pelo snapshot. A animação guarda 60 frames, o que importa em abas ocultas.
+4. Se a leitura não fechar a lacuna, a seguinte espera cada vez mais. Respostas de leituras substituídas ou mais antigas que o estado atual não mudam nada.
+
+### Lançamento sem resposta
+
+O comando fica congelado, com `commandId`, `expectedStateVersion` e valores, até o estado oficial passar da versão para a qual foi feito. Depois de 10 s sem resposta, ou de uma falha de rede, 401, 403, 429 ou 5xx, o jogador pode "Enviar novamente" o mesmo comando; a interface nunca reenvia sozinha. Uma recusa das regras (400, 404 ou 409) encerra o comando, porque o servidor procura a repetição antes de validá-las.
+
+A confirmação é o estado oficial, por evento ou snapshot. Se ele avançou, o comando foi aceito ou a vez acabou, e em nenhum dos casos pode ser lançado de novo; uma resposta que chegue depois é ignorada. `GET /shots/{shotId}` não é usado: quem perdeu a resposta não tem o `shotId`, e quem o recebeu encontra o mesmo resultado no snapshot. O comando fica só na memória da tela: depois de recarregar a página, vale o snapshot.

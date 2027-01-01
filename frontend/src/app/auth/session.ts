@@ -14,10 +14,11 @@ export class Session {
   private readonly currentUser = signal<CurrentUser | null>(null);
   private readonly currentStatus = signal<SessionStatus>('loading');
   private loading: Promise<void> | null = null;
-  private loggingOut = false;
+  private readonly leaving = signal(false);
 
   readonly user = this.currentUser.asReadonly();
   readonly status = this.currentStatus.asReadonly();
+  readonly loggingOut = this.leaving.asReadonly();
   readonly playerId = computed(() => this.currentUser()?.playerId ?? null);
 
   /** Asks the server only while the answer is unknown. */
@@ -34,12 +35,12 @@ export class Session {
   }
 
   async logout(): Promise<void> {
-    this.loggingOut = true;
+    this.leaving.set(true);
     try {
       await firstValueFrom(this.api.logout());
       this.end();
     } finally {
-      this.loggingOut = false;
+      this.leaving.set(false);
     }
   }
 
@@ -48,7 +49,7 @@ export class Session {
    * player to the login notice, as in any other request; a logout in progress closes the connection too.
    */
   async verify(): Promise<void> {
-    if (this.currentStatus() !== 'authenticated' || this.loggingOut) {
+    if (this.currentStatus() !== 'authenticated' || this.leaving()) {
       return;
     }
     try {

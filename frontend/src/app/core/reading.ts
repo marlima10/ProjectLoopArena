@@ -8,24 +8,29 @@ import {
   switchMap,
   takeWhile,
   timeout,
+  timer,
 } from 'rxjs';
+import { retryDelayMs } from './backoff';
 import { Problem, isTransient, problemOf } from './problem';
 
 export type Update<T> = { readonly value: T } | { readonly problem: Problem };
 
-const RESPONSE_LIMIT_MS = 10_000;
-const RETRY_MS = 2_000;
+/** After this, the answer counts as lost. */
+export const RESPONSE_LIMIT_MS = 10_000;
 
 /**
- * Reads at each request, leaving the previous read behind, and repeats it until the server answers. Ends when the
- * server refuses the resource. Task 5.5 can replace the fixed wait with its backoff.
+ * Reads at each request, leaving the previous read behind, and repeats it, with growing waits, until the server
+ * answers. Ends when the server refuses the resource.
  */
 export function readUpdates<T>(
   read: () => Observable<T>,
   requests: Observable<unknown>,
 ): Observable<Update<T>> {
   const readUntilAnswered = () =>
-    readOnce(read).pipe(repeat({ delay: RETRY_MS }), takeWhile(isWorthRepeating, true));
+    readOnce(read).pipe(
+      repeat({ delay: (count) => timer(retryDelayMs(count - 1)) }),
+      takeWhile(isWorthRepeating, true),
+    );
   return requests.pipe(
     switchMap(readUntilAnswered),
     takeWhile((update) => 'value' in update || isWorthRepeating(update), true),

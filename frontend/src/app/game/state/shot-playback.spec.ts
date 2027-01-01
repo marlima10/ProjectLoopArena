@@ -48,6 +48,19 @@ describe('ShotPlayback', () => {
     expect(playback.discsAt(9050)).toEqual([disc(100)]);
   });
 
+  it('keeps only the latest frames while nothing is painted, as in a hidden tab', () => {
+    const playback = new ShotPlayback('shot');
+    for (let frameSeq = 1; frameSeq <= 600; frameSeq++) {
+      playback.add(
+        { shotId: 'shot', stateVersion: 5, frameSeq, tick: frameSeq * 9, discs: [disc(frameSeq)] },
+        frameSeq * 50,
+      );
+    }
+
+    expect(playback.discsAt(0)?.[0].xMm).toBeGreaterThan(500);
+    expect(playback.discsAt(60_000)?.[0].xMm).toBe(600);
+  });
+
   it('turns by the shortest way', () => {
     const playback = playbackOf([1, 1000, [disc(0, 170)]], [2, 1050, [disc(0, -170)]]);
 

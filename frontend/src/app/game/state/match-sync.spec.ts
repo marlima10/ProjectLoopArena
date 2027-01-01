@@ -171,28 +171,79 @@ describe('MatchSync', () => {
     snapshot({ stateVersion: 5, lastEventSeq: 8, phase: 'SIMULATING', shotId: SHOT, discs: null });
 
     expect(state).toMatchObject({ lastEventSeq: 10, turnTeam: 'BLUE', score: { RED: 8 } });
-    expect(sync.incomplete).toBe(false);
+    expect(sync.gap).toBeNull();
   });
 
   it('applies events in order even when they arrive swapped or repeated', () => {
     snapshot();
     receive(settled, blueTurn);
-    expect(sync.incomplete).toBe(true);
+    expect(sync.gap).toBe('events');
     expect(sync.cursor).toBe(7);
 
     receive(shotStarted, settled);
-    expect(sync.incomplete).toBe(false);
+    expect(sync.gap).toBeNull();
     expect(state).toMatchObject({ lastEventSeq: 10, turnTeam: 'BLUE' });
   });
 
   it('waits for a snapshot when an event is missing or unknown', () => {
     snapshot();
     receive(event(8, 5, 'ADDED_LATER', {}), blueTurn);
-    expect(sync.incomplete).toBe(true);
+    expect(sync.gap).toBe('snapshot');
     expect(state?.lastEventSeq).toBe(7);
 
     snapshot({ lastEventSeq: 10, stateVersion: 6, turnTeam: 'BLUE' });
-    expect(sync.incomplete).toBe(false);
+    expect(sync.gap).toBeNull();
+  });
+
+  it('fills a gap with the stored events, page by page', () => {
+    snapshot();
+    receive(blueTurn);
+    record(sync.acceptPage({ items: [shotStarted], lastEventSeq: 10 }));
+    expect(state).toMatchObject({ lastEventSeq: 8, phase: 'SIMULATING' });
+    expect(sync.gap).toBe('events');
+
+    record(sync.acceptPage({ items: [settled, blueTurn], lastEventSeq: 10 }));
+    expect(state).toMatchObject({ lastEventSeq: 10, turnTeam: 'BLUE' });
+    expect(sync.gap).toBeNull();
+  });
+
+  it('remembers that the server has events this tab never received', () => {
+    snapshot();
+    record(sync.acceptPage({ items: [shotStarted], lastEventSeq: 9 }));
+
+    expect(sync.gap).toBe('events');
+  });
+
+  it.each([
+    ['older', 3],
+    ['more than one step ahead', 6],
+  ])('needs a snapshot when the next event has a version %s', (_case, stateVersion) => {
+    snapshot();
+    receive({ ...shotStarted, stateVersion });
+
+    expect(state?.lastEventSeq).toBe(7);
+    expect(sync.gap).toBe('snapshot');
+  });
+
+  it('limits what it keeps, and then only a snapshot tells the state', () => {
+    snapshot();
+    for (let eventSeq = 9; eventSeq <= 1_000; eventSeq++) {
+      receive(event(eventSeq, 5, 'ROUND_READY_CHANGED', { roundReady: null }));
+    }
+    expect(sync.gap).toBe('snapshot');
+
+    snapshot({ lastEventSeq: 1_000, stateVersion: 5 });
+    expect(sync.gap).toBeNull();
+  });
+
+  it('does not count repeated events as a larger gap', () => {
+    snapshot();
+    receive(...Array.from({ length: 500 }, () => settled));
+    expect(sync.gap).toBe('events');
+
+    receive(shotStarted);
+    expect(state?.lastEventSeq).toBe(9);
+    expect(sync.gap).toBeNull();
   });
 
   it('never returns to a snapshot older than the events', () => {

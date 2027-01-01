@@ -5,6 +5,9 @@ const TICKS_PER_MS = 0.18;
 /** Two frames behind the server, so the next one is usually here before it is needed. */
 const DELAY_TICKS = 18;
 
+/** Three seconds. In a hidden tab nothing is painted, and only painting drops the frames already shown. */
+const KEPT_FRAMES = 60;
+
 /**
  * Movement of one shot between the frames of the server. It only blends two received positions: without a newer
  * frame the discs stop, because guessing the rest would be physics.
@@ -19,7 +22,7 @@ export class ShotPlayback {
   /** Frames of this shot only, in the order of `frameSeq`. */
   add(frame: MatchFrame, nowMs: number): void {
     this.startTick = Math.max(this.startTick, frame.tick - nowMs * TICKS_PER_MS);
-    this.frames = [...this.frames, frame];
+    this.frames = [...this.frames, frame].slice(-KEPT_FRAMES);
   }
 
   /** Null before the first frame. */

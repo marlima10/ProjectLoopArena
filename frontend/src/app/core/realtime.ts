@@ -1,11 +1,13 @@
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { Client, IMessage, StompHeaders, StompSubscription } from '@stomp/stompjs';
-import { Observable, Subscriber, Subscription, take } from 'rxjs';
+import { Observable, Subscriber, Subscription, from, mergeMap, take, timeout, timer } from 'rxjs';
 import { CsrfToken } from '../auth/auth-api';
 import { Csrf } from '../auth/csrf';
 import { Session } from '../auth/session';
+import { retryDelayMs } from './backoff';
 
-export type RealtimeStatus = 'idle' | 'connecting' | 'connected' | 'lost';
+/** After "lost" comes "reconnecting", by itself or when the player asks. */
+export type RealtimeStatus = 'idle' | 'connecting' | 'connected' | 'lost' | 'reconnecting';
 
 export type RealtimeSignal =
   /** The subscriptions were sent. What happened before them has to be read by REST. Repeats at each connection. */
@@ -24,20 +26,25 @@ interface Watcher {
 /** Server limits of docs/WEBSOCKET.md: it closes a connection that stays silent for 30 s. */
 const HEARTBEAT_MS = 10_000;
 const CONNECTION_LIMIT_MS = 10_000;
-/**
- * The server does not confirm a subscription, so `subscribed` only tells that it was sent. Something may be stored
- * after the read that follows it and published before the server handles the subscription. A second read after this
- * time shows it, even when no other message comes to reveal the gap. Task 5.5 has to close what is left: a server
- * slower than this.
- */
-export const CONFIRMATION_MS = 1_500;
+/** A connection that falls before this does not count as a recovery, so the waits keep growing. */
+const STABLE_AFTER_MS = 10_000;
 /** Keeps the connection while the player goes from the room to the match. */
 const IDLE_LIMIT_MS = 5_000;
 
 /**
+ * The server does not confirm a subscription, so `subscribed` only tells that it was sent. Something may be stored
+ * after the read that follows it and published before the server handles the subscription, and no later message
+ * would reveal the gap. Each of these moments after `subscribed` asks for one more read; they end, because reading
+ * forever would keep the session of an absent player alive.
+ */
+export const confirmationMoments: Observable<unknown> = from([1_500, 6_000, 20_000]).pipe(
+  mergeMap((ms) => timer(ms)),
+);
+
+/**
  * The only WebSocket of this tab, open while some screen watches it. It never publishes: commands go through REST.
- * Task 5.5 adds the automatic retry by calling `reconnect` when the status becomes "lost"; the watchers stay
- * registered and receive `subscribed` again.
+ * When the connection falls it tries again, one attempt at a time; the watchers stay registered and receive
+ * `subscribed` again.
  */
 @Injectable({ providedIn: 'root' })
 export class Realtime {
@@ -48,6 +55,10 @@ export class Realtime {
   private tokenRead: Subscription | null = null;
   private client: Client | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private retryWaitMs = 0;
+  private failures = 0;
+  private connectedAt = Infinity;
 
   readonly status = this.currentStatus.asReadonly();
 
@@ -57,7 +68,23 @@ export class Realtime {
         untracked(() => this.close());
       }
     });
-    inject(DestroyRef).onDestroy(() => this.close());
+    const retryNow = () => {
+      if (this.currentStatus() === 'lost') {
+        this.reconnect();
+      }
+    };
+    const retryIfVisible = () => {
+      if (document.visibilityState === 'visible') {
+        retryNow();
+      }
+    };
+    window.addEventListener('online', retryNow);
+    document.addEventListener('visibilitychange', retryIfVisible);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('online', retryNow);
+      document.removeEventListener('visibilitychange', retryIfVisible);
+      this.close();
+    });
   }
 
   /** Destinations the server already showed this player by REST: a refused one closes the whole connection. */
@@ -68,6 +95,9 @@ export class Realtime {
       clearTimeout(this.idleTimer);
       if (this.currentStatus() === 'connected') {
         this.subscribe(watcher);
+      } else if (this.currentStatus() === 'lost') {
+        // A screen that was refused and tries again must not skip the wait.
+        this.scheduleRetry();
       } else {
         this.reconnect();
       }
@@ -75,18 +105,27 @@ export class Realtime {
     });
   }
 
-  /** Makes one attempt, unless there is a connection or an attempt already. */
+  /** Makes one attempt now, unless there is a connection or an attempt already, or nobody is watching. */
   reconnect(): void {
-    if (this.currentStatus() === 'idle' || this.currentStatus() === 'lost') {
-      this.connect();
+    const status = this.currentStatus();
+    if ((status !== 'idle' && status !== 'lost') || this.watchers.size === 0) {
+      return;
     }
+    this.cancelRetry();
+    if (this.session.loggingOut()) {
+      // The server closes the connection before it answers the logout, which may still fail.
+      this.scheduleRetry();
+      return;
+    }
+    this.currentStatus.set(status === 'lost' ? 'reconnecting' : 'connecting');
+    this.connect();
   }
 
+  /** The token read also tells when the session is over, which the browser hides in a refused handshake. */
   private connect(csrfRenewed = false): void {
-    this.currentStatus.set('connecting');
     this.tokenRead = this.csrf
       .token()
-      .pipe(take(1))
+      .pipe(take(1), timeout(CONNECTION_LIMIT_MS))
       .subscribe({
         next: (token) => this.open(token, csrfRenewed),
         error: () => this.lose(null),
@@ -107,6 +146,7 @@ export class Realtime {
     client.discardWebsocketOnCommFailure = true;
     client.onConnect = () => {
       if (this.client === client) {
+        this.connectedAt = performance.now();
         this.currentStatus.set('connected');
         this.watchers.forEach((watcher) => this.subscribe(watcher));
       }
@@ -135,9 +175,11 @@ export class Realtime {
       return;
     }
     watcher.subscriptions = watcher.destinations.map((destination) =>
-      client.subscribe(destination, (message) =>
-        watcher.signals.next({ type: 'message', destination, body: bodyOf(message) }),
-      ),
+      client.subscribe(destination, (message) => {
+        if (this.client === client) {
+          watcher.signals.next({ type: 'message', destination, body: bodyOf(message) });
+        }
+      }),
     );
     watcher.signals.next({ type: 'subscribed' });
   }
@@ -148,24 +190,46 @@ export class Realtime {
       watcher.subscriptions.forEach((subscription) => subscription.unsubscribe());
     }
     if (this.watchers.size === 0) {
+      this.cancelRetry();
       clearTimeout(this.idleTimer);
       this.idleTimer = setTimeout(() => this.close(), IDLE_LIMIT_MS);
     }
   }
 
   private lose(code: string | null): void {
+    const wasConnected = this.currentStatus() === 'connected';
+    if (wasConnected && performance.now() - this.connectedAt >= STABLE_AFTER_MS) {
+      this.failures = 0;
+    }
+    this.retryWaitMs = retryDelayMs(this.failures++);
     this.currentStatus.set('lost');
     // The session may have ended, or changed with a login in another tab; then its token is no longer valid.
     this.csrf.forget();
-    void this.session.verify();
+    if (wasConnected) {
+      void this.session.verify();
+    }
     [...this.watchers].forEach((watcher) => {
       watcher.subscriptions = [];
       watcher.signals.next({ type: 'closed', code });
     });
+    if (this.watchers.size > 0) {
+      this.scheduleRetry();
+    }
+  }
+
+  private scheduleRetry(): void {
+    this.retryTimer ??= setTimeout(() => this.reconnect(), this.retryWaitMs);
+  }
+
+  private cancelRetry(): void {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
   }
 
   private close(): void {
     clearTimeout(this.idleTimer);
+    this.cancelRetry();
+    this.failures = 0;
     this.tokenRead?.unsubscribe();
     this.discardClient();
     this.currentStatus.set('idle');

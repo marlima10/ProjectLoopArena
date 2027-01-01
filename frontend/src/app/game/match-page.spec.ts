@@ -359,13 +359,46 @@ describe('MatchPage', () => {
       expect(app.text).toContain('Conectado em tempo real');
     });
 
-    it('reads the match again when an event is missing', async () => {
+    it('asks for the events that are missing', async () => {
       await openMatch();
       await app.publish(EVENTS, blueTurn);
       expect(app.find('.turn').textContent).toBe('Sua vez, vermelho');
 
-      await receive({ stateVersion: 6, lastEventSeq: 10, turnTeam: 'BLUE' });
+      const page = await app.answer('GET', `${MATCH_URL}/events`, {
+        items: [shotStarted, settled],
+        lastEventSeq: 10,
+      });
+      expect(page.request.params.toString()).toBe('afterSeq=7&limit=100');
       expect(app.find('.turn').textContent).toBe('Vez do adversário, azul');
+      expect(app.find('.red strong').textContent).toContain('10');
+      app.http.expectNone(MATCH_URL);
+    });
+
+    it('recovers a shot whose answer and events were lost, without sending it again', async () => {
+      await openMatch();
+      await app.click('Lançar disco');
+      const shot = await app.request('POST', SHOTS_URL);
+      app.broker.socket.close(1006);
+      shot.error(new ProgressEvent('error'));
+      await app.settle();
+      await app.answer('GET', '/api/v1/auth/me', ME);
+      // This read was answered before the server handled the shot.
+      await receive({});
+      expect(app.button('Enviar novamente').getAttribute('aria-disabled')).toBe('false');
+
+      // No click: the connection returns by itself.
+      await app.answerCsrf('csrf-2');
+      await receive({
+        stateVersion: 6,
+        lastEventSeq: 10,
+        turnTeam: 'BLUE',
+        score: { RED: 10, BLUE: 3 },
+      });
+
+      expect(app.text).toContain('Conectado em tempo real');
+      expect(app.find('.red strong').textContent).toContain('10');
+      expect(launchButton().textContent.trim()).toBe('Lançar disco');
+      app.http.expectNone(SHOTS_URL);
     });
 
     it('finds the last event by REST when it was lost before the subscription', async () => {
@@ -418,7 +451,7 @@ describe('MatchPage', () => {
       expect(app.page.querySelector('.absence')).toBeNull();
     });
 
-    it('tells that the connection was lost and recovers the state when asked', async () => {
+    it('tells that the connection was lost and reconnects at once when asked', async () => {
       await openMatch();
       app.broker.socket.close(1001);
       await app.settle();
@@ -426,7 +459,7 @@ describe('MatchPage', () => {
       expect(app.find('[role=alert]').textContent).toContain('A conexão em tempo real caiu');
       expect(app.find('.red strong').textContent).toContain('5');
 
-      await app.click('Reconectar');
+      await app.click('Reconectar agora');
       await app.answerCsrf('csrf-2');
       await receive({ stateVersion: 9, lastEventSeq: 20, score: { RED: 2, BLUE: 1 } });
 
