@@ -50,6 +50,43 @@ O servidor SHALL conceder 60 s de tolerância a partir da detecção da desconex
 - **THEN** o servidor SHALL aguardar a tolerância do adversário
 - **AND** o adversário SHALL vencer se retornar a tempo; caso contrário, a partida SHALL terminar abandonada sem vencedor
 
+#### Scenario: Retorno no limite da tolerância
+
+- **WHEN** um jogador volta aos 60 s exatos ou depois, com a decisão ainda pendente
+- **THEN** a ausência dele SHALL NOT ser desfeita
+
+#### Scenario: Abandono e prazo da partida vencidos
+
+- **WHEN** o servidor encontra vencidos o abandono por desconexão e o prazo de turno ou intervalo da mesma partida
+- **THEN** SHALL aplicar primeiro o que venceu antes, ou o abandono se os instantes forem iguais, qualquer que seja a ordem em que os sinais chegam
+- **AND** se o primeiro não encerrar a partida, SHALL reavaliar o outro com o estado atual
+
+#### Scenario: Prazo da partida durante a ausência dupla
+
+- **WHEN** o prazo de turno ou intervalo vence enquanto o abandono ainda depende da tolerância do segundo jogador ausente
+- **THEN** o servidor SHALL aplicar o prazo antes do abandono
+
+### Requirement: Desistência
+
+O servidor SHALL permitir que um participante desista, com vitória do adversário e motivo registrado. A desistência SHALL ser idempotente e, durante uma simulação, SHALL ser gravada e aplicada somente na liquidação do lançamento.
+
+#### Scenario: Desistência durante a simulação
+
+- **WHEN** um jogador desiste enquanto um lançamento é simulado
+- **THEN** o servidor SHALL responder 202, concluir a simulação e encerrar a partida por desistência junto com o resultado do lançamento
+- **AND** se o próprio lançamento encerrar a partida, o resultado dele SHALL prevalecer
+
+#### Scenario: Desistência antes de o abandono ser conclusivo
+
+- **WHEN** durante uma simulação, com a tolerância do primeiro ausente vencida e a do segundo em curso, uma desistência é gravada e depois o segundo ausente retorna
+- **THEN** a desistência SHALL prevalecer na liquidação, salvo se o próprio lançamento encerrar a partida
+- **AND** se o abandono já era conclusivo antes da desistência, o abandono SHALL prevalecer
+
+#### Scenario: Desistência repetida
+
+- **WHEN** a desistência é enviada de novo ou a partida já terminou
+- **THEN** o servidor SHALL devolver o estado atual sem gravar outra transição
+
 ### Requirement: Recuperação de partida
 
 O servidor SHALL recuperar comandos aceitos ainda não liquidados usando checkpoint e versão/config correspondentes ou sinalizar recuperação explícita.

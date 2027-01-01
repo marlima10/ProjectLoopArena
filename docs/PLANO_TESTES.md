@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes; o build falha abaixo de 90% das linhas. O `discstrike-server` tem 429 testes, 318 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 550 testes, 413 deles com o servidor completo e PostgreSQL real, e mínimo de 80% das linhas no build. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -60,7 +60,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 
 ### Situação da matriz
 
-O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. RULE-07 e RULE-08 estão cobertas nas transições; os prazos de 60 s e 45 s dependem do relógio do servidor. RULE-10 e RULE-11 (desconexão) serão testadas na tarefa 4.4.
+O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11 a partir do aviso de queda ou retorno. A detecção da queda pelo WebSocket (WS-02) depende das tarefas 5.1 e 5.5.
 
 ### Banco de dados
 
@@ -78,7 +78,7 @@ AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, se
 
 ### Coordenação e prazos
 
-`MatchCoordinatorIT` confere, com o PostgreSQL real, que mudanças simultâneas de uma partida são aplicadas uma por vez, que outra partida não espera, que uma versão obsoleta ou uma falha não grava nada e que sinais simultâneos do mesmo prazo têm um só efeito. `MatchDeadlinesTest` e `MatchTest` usam relógio fixo para a fronteira do prazo, sinais repetidos ou atrasados, novas tentativas e lotes presos ou com falha que não impedem os seguintes. O consumo da tentativa no timeout (RULE-08) depende da tarefa 4.4.
+`MatchCoordinatorIT` confere, com o PostgreSQL real, que mudanças simultâneas de uma partida são aplicadas uma por vez, que outra partida não espera, que uma versão obsoleta ou uma falha não grava nada e que sinais simultâneos do mesmo prazo têm um só efeito. `MatchDeadlinesTest` e `MatchTest` usam relógio fixo para a fronteira do prazo, sinais repetidos ou atrasados, novas tentativas e lotes presos ou com falha que não impedem os seguintes.
 
 ### Lançamento
 
@@ -87,6 +87,22 @@ AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, se
 ### Liquidação
 
 `ShotRunnerIT` confere, com o PostgreSQL real, o fluxo automático do aceite ao resultado, a simulação fora da transação e da trava, resultados simultâneos, obsoletos, de lançamento já encerrado ou aceito em outra versão, falha na gravação sem sobras seguida de nova tentativa, a primeira e a segunda falha física (RULE-12), empate, fim de rodada e fim de partida. `MatchSettlementTest` cobre as mesmas transições, os prazos e os eventos sem banco. As falhas físicas usam um limite de ticks menor, congelado na partida de teste.
+
+### Prazos, prontidão e abandono
+
+`MatchLifecycleIT` usa o PostgreSQL real e um relógio movido pelo teste. `MatchLifecycleTest` e `AttendanceTest` cobrem as mesmas regras sem banco, `MatchLifecycleApiIT` cobre as rotas e `MatchDeadlineSchedulerIT` confere que o servidor age sozinho com a busca ligada.
+
+| Regra | Evidência |
+|---|---|
+| RULE-07 | 1 µs antes e no instante dos 60 s; um pronto não antecipa nem muda o prazo; dois prontos antecipam; duplicata, rodada errada e fora do intervalo; seis sinais simultâneos e corrida entre prontidão e fim do intervalo criam uma só rodada; lado, starter, placar e tentativas da nova rodada |
+| RULE-08 | 1 µs antes e no instante dos 45 s; TIMEOUT gravado sem disco; sinal velho ou repetido não consome outra tentativa; lançamento simultâneo ao fim do prazo; falha na gravação sem sobras; desempate, fim de rodada e fim de partida por timeout |
+| RULE-10 | relógio segue durante a ausência; volta 1 µs antes dos 60 s; volta no instante exato; aviso repetido; decisão só depois da simulação, mesmo com volta tardia; no instante exato, antes da busca, lançamento e prontidão novos são recusados sem gravar nada, e o retry aceito continua valendo |
+| RULE-11 | espera pelo prazo do segundo; vitória imediata de quem volta a tempo; ninguém volta, sem vencedor |
+| RULE-12 | novo prazo de 45 s depois da falha: o prazo antigo não vale, o novo consome a tentativa e zera a contagem de falhas |
+
+Para a ADR 024, `MatchLifecycleIT` entrega os sinais de prazo e de ausência nas duas ordens, e depois os repete, com o fim do turno e o do intervalo 1 µs antes, no mesmo instante e 1 µs depois do abandono. Cobre também o timeout que já encerra a partida, a ausência dupla antes e no instante conclusivo, o retorno que decide a partida depois de um prazo vencido, a desistência com os dois vencidos e sinais simultâneos. Durante a simulação, cobre desistência seguida de retorno, retorno seguido de desistência e o lançamento que encerra a partida. `AttendanceTest` confere o instante conclusivo e essas ordens sem banco.
+
+Os testes também cobrem a desistência na mira, no intervalo e durante a simulação, simultânea e repetida, a precedência do lançamento que encerra a partida (ADR 023) e a sala reaberta com os mesmos jogadores, proprietário e convite (ADR 022).
 
 ### Lint
 

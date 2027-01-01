@@ -119,6 +119,15 @@ public record Room(
         return with(RoomStatus.IN_MATCH, ownerId, members, invite);
     }
 
+    /** Back to the lobby with the same players, owner and invite; both have to be ready again for another match. */
+    public Room finishMatch() {
+        if (status != RoomStatus.IN_MATCH) {
+            throw new IllegalStateException("Room " + id + " has no match to finish");
+        }
+        return with(RoomStatus.OPEN, ownerId, members.stream().map(member -> member.withReady(false)).toList(),
+                invite);
+    }
+
     /** Replaces the previous invite, which stops working. */
     public Room withInvite(UUID playerId, Invite newInvite) {
         requireOwner(playerId);

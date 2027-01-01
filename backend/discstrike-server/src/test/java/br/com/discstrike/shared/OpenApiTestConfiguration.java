@@ -66,6 +66,11 @@ class OpenApiTestConfiguration {
                             .description("Comando aceito anteriormente. Retorna o mesmo lançamento e o estado atual.")
                             .content(accepted.getContent()));
                 }
+                if ("match.resign".equals(operation.getOperationId())) {
+                    operation.getResponses().addApiResponse("202", new ApiResponse()
+                            .description("Desistência gravada. Vale quando o lançamento em simulação terminar.")
+                            .content(operation.getResponses().get("200").getContent()));
+                }
                 operation.getResponses().addApiResponse("default", problem());
             }));
         };

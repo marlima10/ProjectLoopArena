@@ -73,6 +73,12 @@ public class RoomService {
         return rooms.save(lock(roomId).startMatch(playerId));
     }
 
+    /** Reopens the room in the transaction that ends its match. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void finishMatch(UUID roomId) {
+        rooms.save(lock(roomId).finishMatch());
+    }
+
     public InvitedRoom renewInvite(UUID roomId, UUID playerId) {
         return saveWithNewInvite(lock(roomId), playerId);
     }

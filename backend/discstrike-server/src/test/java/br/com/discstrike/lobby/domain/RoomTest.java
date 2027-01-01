@@ -181,6 +181,22 @@ class RoomTest {
                 room.invite(), room.createdAt(), room.version());
     }
 
+    @Test
+    void theEndOfAMatchReopensTheRoomWithTheSamePlayersOwnerAndInvite() {
+        Room ready = locked.join(GUEST, CODE, NOW).withReady(OWNER, true).withReady(GUEST, true);
+
+        Room reopened = ready.startMatch(OWNER).finishMatch();
+
+        assertThat(reopened.status()).isEqualTo(RoomStatus.OPEN);
+        assertThat(reopened.members()).containsExactly(
+                new RoomMember(OWNER, 1, false, NOW), new RoomMember(GUEST, 2, false, NOW));
+        assertThat(reopened.ownerId()).isEqualTo(OWNER);
+        assertThat(reopened.invite()).contains(new Invite("hash", EXPIRATION));
+        assertRefused(() -> reopened.startMatch(OWNER), RoomRefusal.PLAYERS_NOT_READY);
+        assertThat(reopened.leave(GUEST).members()).hasSize(1);
+        assertThatThrownBy(reopened::finishMatch).isInstanceOf(IllegalStateException.class);
+    }
+
     private static void assertRefused(ThrowingCallable action, RoomRefusal refusal) {
         assertThatThrownBy(action).asInstanceOf(type(RoomRefusedException.class))
                 .extracting(RoomRefusedException::refusal).isEqualTo(refusal);

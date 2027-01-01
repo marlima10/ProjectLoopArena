@@ -63,15 +63,16 @@ stateDiagram-v2
     ABANDONED --> [*]
 ```
 
-A fase `SIMULATING` bloqueia novos comandos. Em desconexão durante simulação, concluir lançamento antes de decidir abandono. Estado de desempate é um contador da rodada, não outro motor de física.
+A fase `SIMULATING` bloqueia novos comandos. Em desistência ou desconexão durante simulação, concluir o lançamento antes de decidir abandono; se ele encerrar a partida, vale o resultado dele (ADR 023). Estado de desempate é um contador da rodada, não outro motor de física.
 
 ## Faltas e casos online
 
 - Fora de turno, versão desatualizada, posição/ângulo inválido ou sobreposição: rejeição 4xx sem consumir tentativa e sem parar o relógio (regra digital aprovada), ao contrário de uma falta física já executada, que pode consumir tentativa.
 - Prazo expirado no servidor: consumir tentativa sem criar disco. Desempate e fechamento de rodada seguem regras normais.
 - Tentativas duplicadas com mesmo commandId são recuperadas sem execução adicional.
-- Desconexão: tolerância de 60 s desde a detecção de perda de conexão, sem pausa do relógio competitivo; após tolerância, perda administrativa por abandono quando não houver simulação em andamento. Registrar motivo e separar de vitória por 3 rodadas.
+- Desconexão: tolerância de 60 s desde a detecção de perda de conexão, sem pausa do relógio competitivo; após tolerância, perda administrativa por abandono quando não houver simulação em andamento. Voltar aos 60 s exatos ou depois não desfaz a ausência. Registrar motivo e separar de vitória por 3 rodadas.
 - Dois jogadores ausentes: se um esgota a tolerância com o outro também desconectado, aguardar o prazo do outro. Se ele voltar, vence; se não, partida abandonada sem vencedor. Efeitos em ranking devem ser definidos antes de partidas ranqueadas.
+- Abandono por desconexão e fim do turno ou do intervalo já vencidos: vale primeiro o que venceu antes; no mesmo instante, o abandono (ADR 024). Com os dois ausentes, conta o instante em que o abandono fica conclusivo; até lá, o relógio segue.
 - Falha física: lançamento que não estabiliza em 30 s simulados é anulado; discos restaurados, tentativa não consumida e mesma vez com novos 45 s. Segunda falha na mesma tentativa encerra a partida sem vencedor (`PHYSICS_FAILURE`).
 - Treino local: relógio opcional, desfazer permitido; não altera histórico competitivo ou ranking.
 

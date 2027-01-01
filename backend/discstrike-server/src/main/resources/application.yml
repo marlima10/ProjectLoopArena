@@ -45,8 +45,8 @@ discstrike:
     app-base-url: ${APP_BASE_URL:http://localhost:8080}
   match:
     deadline-scheduler:
-      # Stays off until task 4.4 decides what an expired deadline does.
-      enabled: false
+      # The interval delays the reaction to a deadline, never the deadline itself.
+      enabled: true
       interval: 250ms
 
 management:

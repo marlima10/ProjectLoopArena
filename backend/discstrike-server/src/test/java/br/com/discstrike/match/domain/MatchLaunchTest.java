@@ -59,7 +59,7 @@ class MatchLaunchTest {
     void theDeadlineItselfIsAlreadyTooLate() {
         assertThat(match.launch(valid(), Team.RED, SHOT, DISC, engine, DEADLINE.minusNanos(1_000))).isNotNull();
 
-        assertRefused(match, valid(), Team.RED, DEADLINE, ShotRefusal.DEADLINE_EXPIRED);
+        assertRefused(match, valid(), Team.RED, DEADLINE, MatchRefusal.DEADLINE_EXPIRED);
     }
 
     /** Each case is also wrong in everything that is checked later. */
@@ -68,13 +68,13 @@ class MatchLaunchTest {
         LaunchRequest allWrong = request(9, "0", "0", "89", "68.5555", "0");
         Match simulating = match.launch(valid(), Team.RED, SHOT, DISC, engine, NOW).transition().match();
 
-        assertRefused(match, allWrong, Team.BLUE, DEADLINE, ShotRefusal.WRONG_TURN);
-        assertRefused(simulating, allWrong, Team.BLUE, DEADLINE, ShotRefusal.WRONG_TURN);
-        assertRefused(simulating, allWrong, Team.RED, DEADLINE, ShotRefusal.MATCH_NOT_AIMING);
-        assertRefused(match, allWrong, Team.RED, DEADLINE, ShotRefusal.STALE_MATCH_STATE);
+        assertRefused(match, allWrong, Team.BLUE, DEADLINE, MatchRefusal.WRONG_TURN);
+        assertRefused(simulating, allWrong, Team.BLUE, DEADLINE, MatchRefusal.WRONG_TURN);
+        assertRefused(simulating, allWrong, Team.RED, DEADLINE, MatchRefusal.MATCH_NOT_AIMING);
+        assertRefused(match, allWrong, Team.RED, DEADLINE, MatchRefusal.STALE_MATCH_STATE);
         assertRefused(match, request(0, "0", "0", "89", "68.5555", "0"), Team.RED, DEADLINE,
-                ShotRefusal.DEADLINE_EXPIRED);
-        assertRefused(match, request(0, "0", "0", "89", "68", "0"), Team.RED, NOW, ShotRefusal.INVALID_PARAMETER);
+                MatchRefusal.DEADLINE_EXPIRED);
+        assertRefused(match, request(0, "0", "0", "89", "68", "0"), Team.RED, NOW, MatchRefusal.INVALID_PARAMETER);
     }
 
     @ParameterizedTest
@@ -87,7 +87,7 @@ class MatchLaunchTest {
                 Optional.of(DEADLINE).filter(_ -> Match.TIMED_PHASES.contains(phase)), List.of(), NOW).match();
 
         for (Team team : Team.values()) {
-            assertRefused(over, valid(), team, NOW, ShotRefusal.MATCH_NOT_AIMING);
+            assertRefused(over, valid(), team, NOW, MatchRefusal.MATCH_NOT_AIMING);
         }
     }
 
@@ -109,7 +109,7 @@ class MatchLaunchTest {
         "1e999999, 635,      0,       68,       0,        INVALID_POSITION",
     })
     void refusesIllegalNumbers(
-            String x, String y, String angle, String power, String spin, ShotRefusal expected) {
+            String x, String y, String angle, String power, String spin, MatchRefusal expected) {
         assertRefused(match, request(0, x, y, angle, power, spin), Team.RED, NOW, expected);
     }
 
@@ -130,7 +130,7 @@ class MatchLaunchTest {
                 new MatchState(state.phase(), occupied, state.roundWins(), state.readyTeams(), state.winner(),
                         state.endReason()), match.deadlineAt(), List.of(), NOW).match();
 
-        assertRefused(blocked, request(1, "150", "635", "0", "68", "0"), Team.RED, NOW, ShotRefusal.DISC_OVERLAP);
+        assertRefused(blocked, request(1, "150", "635", "0", "68", "0"), Team.RED, NOW, MatchRefusal.DISC_OVERLAP);
     }
 
     @Test
@@ -146,9 +146,9 @@ class MatchLaunchTest {
         assertThat(match.teamOf(new UUID(0, 99))).isEmpty();
     }
 
-    private void assertRefused(Match target, LaunchRequest request, Team team, Instant now, ShotRefusal expected) {
+    private void assertRefused(Match target, LaunchRequest request, Team team, Instant now, MatchRefusal expected) {
         assertThatThrownBy(() -> target.launch(request, team, SHOT, DISC, engine, now))
-                .isInstanceOfSatisfying(ShotRefusedException.class, exception -> {
+                .isInstanceOfSatisfying(MatchRefusedException.class, exception -> {
                     assertThat(exception.refusal()).isEqualTo(expected);
                     assertThat(exception.currentStateVersion()).isEqualTo(target.stateVersion());
                 });

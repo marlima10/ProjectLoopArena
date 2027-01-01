@@ -1,6 +1,7 @@
 package br.com.discstrike.match.infrastructure;
 
 import br.com.discstrike.engine.model.Team;
+import br.com.discstrike.match.domain.Attendance;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchPlayer;
 import jakarta.persistence.Column;
@@ -28,6 +29,10 @@ class MatchPlayerEntity {
     private Team team;
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;
+    @Column(name = "resigned_at")
+    private Instant resignedAt;
+    @Column(name = "disconnected_at")
+    private Instant disconnectedAt;
 
     protected MatchPlayerEntity() {
         // Required by JPA.
@@ -43,5 +48,22 @@ class MatchPlayerEntity {
 
     MatchPlayer toDomain() {
         return new MatchPlayer(playerId, team);
+    }
+
+    Team team() {
+        return team;
+    }
+
+    Instant resignedAt() {
+        return resignedAt;
+    }
+
+    Instant disconnectedAt() {
+        return disconnectedAt;
+    }
+
+    void update(Attendance attendance) {
+        resignedAt = attendance.resignedAt().get(team);
+        disconnectedAt = attendance.disconnectedAt().get(team);
     }
 }

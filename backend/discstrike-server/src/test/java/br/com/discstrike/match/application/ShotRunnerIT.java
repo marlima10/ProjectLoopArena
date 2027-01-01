@@ -66,6 +66,8 @@ class ShotRunnerIT {
     @Autowired
     private ShotRepository shots;
     @Autowired
+    private AttendanceRepository attendances;
+    @Autowired
     private RoomService rooms;
     @Autowired
     private PlayerService players;
@@ -402,11 +404,11 @@ class ShotRunnerIT {
     }
 
     private ShotService service(ShotRunner runner) {
-        return new ShotService(coordinator, shots, runner, rules, clock());
+        return new ShotService(coordinator, shots, attendances, runner, rules, clock());
     }
 
     private ShotRunner runner(Executor executor) {
-        return new ShotRunner(coordinator, shots, rules, clock(), executor);
+        return new ShotRunner(coordinator, shots, attendances, rules, clock(), executor);
     }
 
     private ShotSimulation simulate(Match simulating) {

@@ -47,3 +47,12 @@ O proprietário SHALL poder iniciar uma partida quando ambos estiverem prontos. 
 
 - **WHEN** o proprietário envia vários pedidos de início ao mesmo tempo
 - **THEN** somente uma partida SHALL ser criada
+
+### Requirement: Reabrir a sala após a partida
+
+Quando a partida terminar por qualquer motivo, o servidor SHALL reabrir a sala na mesma transação, com os mesmos jogadores, proprietário e convite, sem mudar a validade do convite, e SHALL desfazer a prontidão de ambos.
+
+#### Scenario: Depois do fim da partida
+
+- **WHEN** a partida termina por resultado, desistência, desconexão ou falha física
+- **THEN** cada jogador SHALL poder sair da sala ou marcar prontidão para outra partida

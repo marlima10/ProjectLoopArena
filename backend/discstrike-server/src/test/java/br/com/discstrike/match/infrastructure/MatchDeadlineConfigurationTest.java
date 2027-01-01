@@ -3,8 +3,12 @@ package br.com.discstrike.match.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import br.com.discstrike.match.application.AttendanceRepository;
+import br.com.discstrike.match.application.AttendanceService;
 import br.com.discstrike.match.application.DeadlineExpiration;
+import br.com.discstrike.match.application.MatchAbsences;
 import br.com.discstrike.match.application.MatchCoordinator;
 import br.com.discstrike.match.application.MatchDeadlines;
 import br.com.discstrike.match.application.MatchRepository;
@@ -25,6 +29,8 @@ class MatchDeadlineConfigurationTest {
             .withUserConfiguration(MatchDeadlineConfiguration.class)
             .withBean(MatchRepository.class, () -> mock(MatchRepository.class))
             .withBean(MatchCoordinator.class, () -> mock(MatchCoordinator.class))
+            .withBean(AttendanceRepository.class, () -> mock(AttendanceRepository.class))
+            .withBean(AttendanceService.class, () -> mock(AttendanceService.class))
             .withBean(Clock.class, Clock::systemUTC)
             .withBean("applicationTaskExecutor", Executor.class, () -> Runnable::run)
             .withBean(TaskScheduler.class, () -> mock(TaskScheduler.class))
@@ -34,7 +40,7 @@ class MatchDeadlineConfigurationTest {
             server.withPropertyValues("discstrike.match.deadline-scheduler.enabled=true");
 
     @Test
-    void isOffByDefault() {
+    void canBeTurnedOff() {
         server.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(MatchDeadlineScheduler.class));
     }
 
@@ -42,8 +48,8 @@ class MatchDeadlineConfigurationTest {
     void searchesAtTheConfiguredInterval() {
         turnedOn.withBean(DeadlineExpiration.class, () -> mock(DeadlineExpiration.class)).run(context ->
                 assertThat(context.getBean(ScheduledTaskHolder.class).getScheduledTasks())
-                        .singleElement()
-                        .satisfies(scheduled -> assertThat(scheduled.getTask()).isInstanceOfSatisfying(
+                        .hasSize(2)
+                        .allSatisfy(scheduled -> assertThat(scheduled.getTask()).isInstanceOfSatisfying(
                                 FixedDelayTask.class,
                                 task -> assertThat(task.getIntervalDuration()).isEqualTo(Duration.ofMillis(250)))));
     }
@@ -58,9 +64,14 @@ class MatchDeadlineConfigurationTest {
     @Test
     void eachRunSendsTheDueDeadlines() {
         MatchDeadlines deadlines = mock(MatchDeadlines.class);
+        MatchAbsences absences = mock(MatchAbsences.class);
+        MatchDeadlineScheduler scheduler = new MatchDeadlineScheduler(deadlines, absences);
 
-        new MatchDeadlineScheduler(deadlines).dispatchDue();
-
+        scheduler.dispatchDue();
         verify(deadlines).dispatchDue();
+        verifyNoInteractions(absences);
+
+        scheduler.dispatchAbsences();
+        verify(absences).dispatchDue();
     }
 }
