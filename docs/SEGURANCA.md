@@ -18,7 +18,18 @@
 - Os tokens ficam na sessão do servidor. O cookie `DISCSTRIKE_SESSION` é HttpOnly, SameSite=Lax e Secure por padrão; `SESSION_COOKIE_SECURE=false` é só para ambiente local sem HTTPS. A sessão expira após 30 minutos sem uso.
 - O jogador é criado no primeiro login. O nome público vem do nome de usuário, nunca do e-mail; se não servir, vira "Jogador".
 
-Limites conhecidos: a sessão fica na memória, portanto reiniciar o servidor desconecta todos; desativar um jogador impede novos logins, mas não encerra a sessão já aberta.
+### Implementado na tarefa 5.1
+
+- `/ws` exige a sessão do jogador, como `/api`. O handshake só aceita a origem exata de `APP_BASE_URL`. A conferência do Spring, sozinha, aceitaria pedidos sem `Origin` ou com a origem igual ao `Host`.
+- O CONNECT exige o token CSRF da mesma sessão, e nenhum frame é aceito antes dele.
+- Cada SUBSCRIBE é conferido no banco: membro da sala ou participante da partida. Destinos são comparados por inteiro, sem curingas. Recurso alheio e inexistente têm a mesma resposta.
+- Eventos de sala têm o vínculo conferido de novo a cada entrega, depois da espera na fila de envio, porque o jogador pode sair depois de assinar. Os jogadores de uma partida não mudam.
+- O cliente não publica: tudo o que não é CONNECT, SUBSCRIBE, UNSUBSCRIBE, DISCONNECT ou heartbeat é recusado.
+- Logout, expiração e novo login na mesma sessão fecham as conexões que ela abriu. A validade da sessão também é conferida a cada frame recebido e antes de entregar cada evento ou frame, depois da espera na fila de envio.
+- As filas `/user/queue/*` usam o ID do jogador, não o identificador do Keycloak, que não chega ao cliente.
+- Erros não mostram mensagens internas. Há limites de conexões, assinaturas, frames, tamanho e cliente lento ([WEBSOCKET.md](WEBSOCKET.md)).
+
+Limites conhecidos: a sessão fica na memória, portanto reiniciar o servidor desconecta todos; desativar um jogador impede novos logins, mas não encerra a sessão já aberta nem as conexões dela. Os limites de conexão são por jogador e por conexão, não por endereço IP; os de requisições REST ainda não existem.
 
 ## Autorização
 

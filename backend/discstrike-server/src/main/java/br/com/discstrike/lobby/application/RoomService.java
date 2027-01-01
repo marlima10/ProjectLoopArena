@@ -40,6 +40,12 @@ public class RoomService {
         return room;
     }
 
+    /** False also when the room does not exist. */
+    @Transactional(readOnly = true)
+    public boolean isMember(UUID roomId, UUID playerId) {
+        return rooms.findById(roomId).filter(room -> room.hasMember(playerId)).isPresent();
+    }
+
     public InvitedRoom create(UUID playerId, RoomName name, RoomVisibility visibility) {
         requireNoRoom(playerId);
         Room room = Room.open(UUID.randomUUID(), name, visibility, playerId, clock.instant());

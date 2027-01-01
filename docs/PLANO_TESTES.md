@@ -1,6 +1,6 @@
 # Plano de testes e qualidade
 
-O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 596 testes, 459 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 31/12/2026, cobre 97,8% das linhas e 91,4% dos desvios. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
+O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais propostas de cobertura de linhas (JaCoCo): motor e regras ≥ 90%, serviços ≥ 80%, backend geral ≥ 80%. Frontend ≥ 70%. Cobertura de branches monitorada; não compensar regra crítica sem teste com getters artificiais. Medição de 30/12/2026 no `discstrike-engine`: 100% das linhas e 96,0% dos desvios, com 248 testes (251 em 31/12/2026); o build falha abaixo de 90% das linhas. O `discstrike-server` tem 670 testes, 511 deles de integração com PostgreSQL real, e mínimo de 80% das linhas no build; em 01/01/2027, cobre 97,6% das linhas e 90,3% dos desvios. O frontend tem só a base, com 6 testes e mínimo de 70% das linhas em `npm run test:ci`.
 
 ## Camadas
 
@@ -14,7 +14,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | WebSocket | Cliente STOMP de integração | Handshake, CSRF, autorização, ordem, reconexão |
 | Frontend | Vitest e utilitários Angular | Stores/signals, cliente REST/WS, interpolação, UI |
 | E2E | Playwright (dois contextos autenticados) | Lobby, duas sessões, jogadas, score, encerramento, reconexão |
-| Fumaça | `scripts/smoke-test.sh` com Docker Compose | Ambiente completo sobe; interface e rota do Angular abrem; servidor responde pelo proxy; login real no Keycloak, senha errada, perfil e logout. Não abre navegador |
+| Fumaça | `scripts/smoke-test.sh` com Docker Compose | Ambiente completo sobe; interface e rota do Angular abrem; servidor responde pelo proxy; login real no Keycloak, senha errada, perfil e logout; handshake do WebSocket pelo nginx, com e sem sessão e com outra origem. Não abre navegador |
 | Carga | k6 HTTP + WS/STOMP (implementação de frames) | Simulações simultâneas, latência, conectividade e recursos |
 
 ## Matriz de casos essenciais
@@ -60,7 +60,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 
 ### Situação da matriz
 
-O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11 a partir do aviso de queda ou retorno. A detecção da queda pelo WebSocket (WS-02) depende das tarefas 5.1 e 5.5.
+O motor cobre PHY-01 a PHY-08, RULE-01 a RULE-06, RULE-09 e RULE-12. A paridade (PHY-07) compara 134 lançamentos do simulador 0.3 com tolerância de 1 µm, abaixo do limite de 1 mm. O servidor cobre os prazos de RULE-07 e RULE-08, o novo prazo de RULE-12, e RULE-10 e RULE-11, inclusive com a queda e o retorno detectados pelo WebSocket. De WS-02, falta a reconexão do cliente (tarefa 5.5).
 
 ### Banco de dados
 
@@ -70,7 +70,7 @@ As classes `*IT` rodam no `verify`, pelo Failsafe, e exigem Docker. Elas criam o
 
 AUTH-01 e AUTH-02 estão cobertos para as rotas REST existentes: sem sessão, sem CSRF ou com token inválido, resposta de login forjada, jogador desativado e tentativa de alterar outro jogador. Nas salas, os testes conferem que uma sala privada é indistinguível de uma inexistente, que quem está fora não age nela e que corridas pela última vaga, por várias salas e pela prontidão terminam corretas. O mesmo vale para entrar duas vezes, criar duas salas, entrar enquanto o proprietário sai ou renova o convite e sair enquanto a partida começa.
 
-`ApiContractIT` percorre todas as rotas, inclusive as que forem criadas depois. Confere que cada uma exige sessão, que toda alteração exige CSRF e que o jogador vem da sessão; as três rotas que respondem o mesmo a todos ficam em uma lista explícita. Também compara o código com `docs/openapi.json`. A parte de WebSocket depende das próximas tarefas.
+`ApiContractIT` percorre todas as rotas, inclusive as que forem criadas depois. Confere que cada uma exige sessão, que toda alteração exige CSRF e que o jogador vem da sessão; as três rotas que respondem o mesmo a todos ficam em uma lista explícita. Também compara o código com `docs/openapi.json`. O WebSocket tem testes próprios, abaixo.
 
 ### Início da partida
 
@@ -115,6 +115,24 @@ Os testes também cobrem a desistência na mira, no intervalo e durante a simula
 | AUTH-01 | quem não participa recebe o mesmo 404 de partida inexistente, inclusive com checkpoint ilegível; lançamento de outra partida dos mesmos jogadores não é encontrado; histórico só com as próprias partidas |
 
 Os testes também conferem que leituras feitas enquanto a partida muda nunca misturam versões, que a simulação mostra o checkpoint sem apresentá-lo como posição atual e os limites de paginação.
+
+### WebSocket
+
+`WebSocketIT` usa o servidor em uma porta real, com PostgreSQL. O cliente do teste escreve os frames STOMP à mão, para enviar também o que um cliente correto não enviaria. Só o login é simulado, por um cabeçalho; sessão, cookie e CSRF são os reais.
+
+| Caso | Evidência |
+|---|---|
+| AUTH-01 | handshake sem sessão ou com cookie inválido responde 401; origem diferente em esquema, porta, domínio ou subdomínio, `null` ou ausente responde 403, mesmo igual ao `Host` |
+| AUTH-02 | CONNECT sem token, com token errado ou de outra sessão; frame antes do CONNECT; segundo CONNECT |
+| AUTH-03 | eventos, frames e sala alheios recusados a um jogador de outra partida, com a mesma resposta de um recurso inexistente; visitante de sala pública; curingas, filas de outro usuário e destinos fora do catálogo; SEND, MESSAGE, ACK, NACK e transações, sem que o adversário receba nada |
+| Entrega | os dois participantes recebem o que o servidor publica; cada fila privada chega só ao seu jogador; quem sai da sala deixa de receber |
+| WS-02, sessão | logout fecha todas as conexões daquela sessão e só elas; expiração e novo login na mesma sessão também fecham; com a sessão inválida e o socket ainda aberto, nenhum evento, frame, evento de sala ou notificação é entregue, nem o que já esperava na fila. Quem sai da sala também não recebe o evento que esperava na fila (`OutboundGuardTest`) |
+| Presença | última de várias abas; conexão sem assinatura da partida; retorno; UNSUBSCRIBE; DISCONNECT com o socket aberto; 20 reconexões seguidas com abertura e fechamento simultâneos |
+| Limites | 11ª conexão, excesso de frames, mensagem acima do tamanho e frame ilegível, sem detalhes internos |
+
+`SilentConnectionIT` confere que um cliente que some sem fechar o socket é desconectado e fica ausente, e que um que envia heartbeats continua. `PlayerConnectionsTest` cobre, sem rede, conexão que termina durante a assinatura, oito abas simultâneas com avisos sempre alternados, falhas ao gravar queda e retorno, novas tentativas e parada do servidor.
+
+Ainda não testados: cliente lento que esgota o limite de envio e carga com muitas conexões (tarefa 6.2).
 
 ### Validação da fase 4
 

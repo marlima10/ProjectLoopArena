@@ -38,7 +38,7 @@
 
 ## 5. Realtime e frontend
 
-- [ ] 5.1 Configurar WebSocket/STOMP same-origin, CSRF CONNECT, membership em SUBSCRIBE e negar SEND ao broker.
+- [x] 5.1 Configurar WebSocket/STOMP same-origin, CSRF CONNECT, membership em SUBSCRIBE e negar SEND ao broker.
 - [ ] 5.2 Publicar eventos duráveis pós-commit, inclusive SHOT_VOIDED, e frames completos limitados ~20 Hz.
 - [ ] 5.3 Implementar telas login/perfil/lobby, sala/prontidão e controles Canvas com linha de mira de 250 mm configurável, sem mira automática (ADRs 014 e 017).
 - [ ] 5.4 Consumo de snapshots, interpolação, placar e relógio server-authoritative.
