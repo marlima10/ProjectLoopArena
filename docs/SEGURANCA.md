@@ -31,6 +31,39 @@
 
 Limites conhecidos: a sessão fica na memória, portanto reiniciar o servidor desconecta todos; desativar um jogador impede novos logins, mas não encerra a sessão já aberta nem as conexões dela. Os limites de conexão são por jogador e por conexão, não por endereço IP; os de requisições REST ainda não existem.
 
+### Configuração de pré-publicação do Keycloak (tarefa 6.6)
+
+Os arquivos ficam em `infrastructure/docker/keycloak/prepublication`. É um Keycloak em modo de produção, com projeto Docker, banco, variáveis (`PREPUB_*`) e realm próprios, sem os jogadores de teste. O ambiente de desenvolvimento, o teste de fumaça e os testes Playwright não o usam.
+
+| Regra | Comportamento |
+|---|---|
+| Verificação de e-mail | O cadastro não pede senha: ela é criada depois de abrir o link recebido. Uma conta com senha e sem e-mail confirmado também não entra |
+| Recuperação de senha | A página de resposta é a mesma para conta existente, inexistente ou não confirmada, e também se o envio falhar. O link vale uma vez, por 5 minutos (padrão do Keycloak) |
+| Bloqueio temporário | Depois de 5 senhas erradas, a conta fica 1 minuto sem entrar, nem com a senha certa. O prazo cresce até 15 minutos se os erros continuarem. A mensagem é a mesma de uma senha errada. Dois erros em menos de 1 segundo bloqueiam por 1 minuto |
+
+Para usar:
+
+1. Copie `.env.example` para **fora do repositório** e preencha. Sem um valor obrigatório, o Compose não inicia. São necessários: os endereços HTTPS do Keycloak e do jogo, três senhas novas e a conta SMTP (servidor, porta, remetente, usuário e senha).
+2. Execute `docker compose --env-file <arquivo> -f infrastructure/docker/keycloak/prepublication/compose.yml up -d --wait`.
+3. Coloque um proxy HTTPS na frente da porta local 8082. Ele deve substituir os cabeçalhos `X-Forwarded-*` recebidos e não publicar `/admin` nem `/realms/master`.
+4. No servidor do jogo, `OIDC_ISSUER_URI` é o endereço do Keycloak seguido de `/realms/discstrike`, `OIDC_CLIENT_SECRET` é o mesmo segredo e `APP_BASE_URL` é o mesmo endereço do jogo. Não defina `OIDC_BACKCHANNEL_URI` com HTTP: este realm só aceita chamadas que chegam por HTTPS.
+
+O envio de e-mail sempre usa TLS com certificado válido: STARTTLS por padrão, ou TLS direto com `PREPUB_SMTP_IMPLICIT_TLS=true`. Nenhum valor desliga a criptografia; se o servidor de e-mail não a oferecer, nada é enviado. O realm só é importado na primeira vez: depois disso, troque SMTP, limites ou segredo no console do Keycloak. Eles ficam gravados no banco do Keycloak, que precisa da mesma proteção.
+
+Para testar, com o Docker aberto e `openssl` instalado (já vem no Git para Windows), execute `scripts/keycloak-prepublication-test.sh`, ou no PowerShell:
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" scripts/keycloak-prepublication-test.sh
+```
+
+Leva cerca de 1 minuto e meio. Usa o Keycloak e o servidor do jogo reais, contas e senhas geradas na hora e receptores de e-mail locais, em uma rede sem internet e sem portas publicadas, e remove tudo no final. Os serviços do teste não guardam logs, e uma falha mostra só a verificação que não passou, sem páginas, links, códigos ou credenciais.
+
+**A abertura pública continua bloqueada** até que estes pontos sejam resolvidos:
+
+- **Privacidade da conta:** as páginas de login e recuperação são iguais para qualquer conta, mas o serviço ainda não garante que ninguém descubra se um endereço está cadastrado. O cadastro e o comportamento da recuperação precisam de uma decisão.
+- **Políticas:** regra de senha e limite de requisições no proxy ainda não foram definidos.
+- **Validação operacional:** faltam o domínio, o proxy HTTPS e o provedor de e-mail reais.
+
 ## Autorização
 
 | Papel | Permissões |

@@ -1,0 +1,129 @@
+# Used by scripts/keycloak-prepublication-test.sh: no published port, no internet access and local mail receivers.
+# Nothing keeps logs, because pages, messages and errors hold codes, links and credentials.
+x-no-logs: &no-logs
+  driver: none
+
+# Keep every message in memory.
+x-mail-receiver: &mail-receiver
+  image: axllent/mailpit:v1.35.2
+  logging: *no-logs
+  secrets: [smtp_certificate, smtp_key]
+
+x-mail-receiver-tls: &mail-receiver-tls
+  MP_DISABLE_VERSION_CHECK: "true"
+  MP_SMTP_AUTH: ${PREPUB_SMTP_USER}:${PREPUB_SMTP_PASSWORD}
+  MP_SMTP_TLS_CERT: /run/secrets/smtp_certificate
+  MP_SMTP_TLS_KEY: /run/secrets/smtp_key
+
+services:
+  keycloak:
+    ports: !reset []
+    logging: *no-logs
+    environment:
+      KC_TRUSTSTORE_PATHS: /run/secrets/smtp_certificate
+    secrets: [smtp_certificate]
+
+  postgres:
+    logging: *no-logs
+
+  mailpit:
+    <<: *mail-receiver
+    environment:
+      <<: *mail-receiver-tls
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+
+  mailpit-tls:
+    <<: *mail-receiver
+    environment:
+      <<: *mail-receiver-tls
+      MP_SMTP_REQUIRE_TLS: "true"
+
+  # Accepts anything without encryption: no message may ever arrive here.
+  mailpit-plain:
+    <<: *mail-receiver
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+
+  # Stands in for the HTTPS proxy in the calls from the game server to Keycloak, which refuses plain HTTP.
+  proxy:
+    image: nginx:1.30.9-alpine-slim
+    logging: *no-logs
+    configs:
+      - source: proxy
+        target: /etc/nginx/conf.d/default.conf
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  server:
+    image: discstrike-server:${IMAGE_TAG}
+    build: ../../../../backend
+    logging: *no-logs
+    environment:
+      DB_URL: jdbc:postgresql://game-postgres:5432/discstrike
+      DB_USER: discstrike
+      DB_PASSWORD: ${TEST_GAME_DB_PASSWORD}
+      APP_BASE_URL: ${PREPUB_APP_BASE_URL}
+      OIDC_ISSUER_URI: ${PREPUB_KEYCLOAK_URL}/realms/discstrike
+      OIDC_BACKCHANNEL_URI: http://proxy/realms/discstrike
+      OIDC_CLIENT_SECRET: ${PREPUB_OIDC_CLIENT_SECRET}
+    depends_on:
+      game-postgres:
+        condition: service_healthy
+
+  game-postgres:
+    image: postgres:18.7-trixie
+    logging: *no-logs
+    environment:
+      POSTGRES_DB: discstrike
+      POSTGRES_USER: discstrike
+      POSTGRES_PASSWORD: ${TEST_GAME_DB_PASSWORD}
+    tmpfs: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "discstrike", "-d", "discstrike"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  account-check:
+    image: node:24.19.0-trixie-slim
+    profiles: [check]
+    user: node
+    logging: *no-logs
+    environment:
+      KEYCLOAK_URL: ${PREPUB_KEYCLOAK_URL}
+      APP_BASE_URL: ${PREPUB_APP_BASE_URL}
+      OIDC_CLIENT_SECRET: ${PREPUB_OIDC_CLIENT_SECRET}
+      KEYCLOAK_ADMIN_PASSWORD: ${PREPUB_KEYCLOAK_ADMIN_PASSWORD}
+      SMTP_PASSWORD: ${PREPUB_SMTP_PASSWORD}
+      PLAYER_PASSWORD: ${TEST_PLAYER_PASSWORD}
+      LOGIN_FAILURE_LIMIT: ${PREPUB_LOGIN_FAILURE_LIMIT}
+      LOGIN_LOCKOUT_SECONDS: ${PREPUB_LOGIN_LOCKOUT_SECONDS}
+    volumes:
+      - ./tests:/tests:ro
+    working_dir: /tests
+    entrypoint: ["node", "--test", "--test-reporter=spec"]
+
+configs:
+  proxy:
+    content: |
+      server {
+        listen 80;
+        location /realms/discstrike/ {
+          proxy_pass http://keycloak:8080;
+          proxy_set_header X-Forwarded-Proto https;
+        }
+      }
+
+networks:
+  default:
+    internal: true
+
+secrets:
+  smtp_certificate:
+    environment: TEST_SMTP_CERTIFICATE
+  smtp_key:
+    environment: TEST_SMTP_KEY
