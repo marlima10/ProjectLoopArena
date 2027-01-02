@@ -1,0 +1,38 @@
+# Operational settings of the staging environment (infrastructure/docker/staging.compose.yml).
+spring:
+  main:
+    # Every line of the output must be a JSON document.
+    banner-mode: "off"
+  datasource:
+    hikari:
+      # When the database is down, requests and the readiness check fail quickly instead of holding threads for 30 s.
+      connection-timeout: 5000
+      validation-timeout: 2500
+
+logging:
+  structured:
+    format:
+      # Elastic Common Schema: one JSON document per line, with "@timestamp" in UTC.
+      console: ecs
+    ecs:
+      service:
+        environment: staging
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Metrics are answered only to the loopback address; see StagingMetricsSecurityConfiguration.
+        include: health,metrics
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Without the database no request can be answered. Liveness stays independent of it.
+          include: readinessState,db
+  metrics:
+    distribution:
+      percentiles:
+        http.server.requests: 0.5,0.95,0.99
