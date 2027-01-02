@@ -17,7 +17,7 @@
 - [x] 2.3 Portar integração fixed-step, colisões, restituição, giro e atrito; métricas.
 - [x] 2.4 Implementar regra de turno, 8 tentativas, desempate, intervalo e melhor de cinco (relógio externo); anular e repetir após falha física (ADR 019).
 - [x] 2.5 Extrair fixtures autorizadas do simulador 0.3; testar paridade, determinismo e degenerações.
-- [ ] 2.6 Medir cobertura e validar critérios PHY/RULE do plano de testes.
+- [x] 2.6 Medir cobertura e validar critérios PHY/RULE do plano de testes.
 
 ## 3. Identidade e salas
 
@@ -48,8 +48,8 @@
 ## 6. Beta e aceite
 
 - [x] 6.1 Executar mvnw verify, frontend tests/build, Playwright, integração e testes de segurança.
-- [ ] 6.2 Medir carga inicial, CPU/GC, latência e atraso de tick; ajustar sem alterar física silenciosamente.
+- [x] 6.2 Medir carga inicial, CPU/GC, latência e atraso de tick; ajustar sem alterar física silenciosamente.
 - [ ] 6.3 Configurar health/metrics, logs e backup/restauração em staging.
 - [ ] 6.6 Antes da abertura pública: configurar e testar no Keycloak verificação de e-mail, recuperação de senha e bloqueio por tentativas (ADR 018).
-- [ ] 6.4 Revisar documentação/contratos, resolver ou documentar pendências e resultados reais.
+- [x] 6.4 Revisar documentação/contratos, resolver ou documentar pendências e resultados reais.
 - [ ] 6.5 Validar mudança OpenSpec, finalizar critérios de aceite; arquivar somente após aprovação e execução real.

@@ -78,8 +78,12 @@ class LiveShotPlayback implements ShotPlayback {
             long elapsed = simulation.tick() * SECOND / ticksPerSecond;
             long next = (simulation.tick() + ticksPerFrame) * SECOND / ticksPerSecond;
             sleepUntil(start + elapsed);
+            long reached = timer.nanoTime() - start;
             // The last positions are the ones of the result, which follows immediately.
-            if (simulation.status() == SimulationStatus.RUNNING && timer.nanoTime() - start < next) {
+            boolean settled = simulation.status() != SimulationStatus.RUNNING;
+            boolean skipped = !settled && reached >= next;
+            SimulationPaceEvent.record(simulation.tick(), reached - elapsed, skipped);
+            if (!settled && !skipped) {
                 show(new ShotFrame(match.id(), shotId, match.stateVersion(), frameSeq, simulation.tick(),
                         clock.instant(), simulation.frame()));
             }

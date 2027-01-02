@@ -162,4 +162,4 @@ O que já existe na homologação está em [Saúde e métricas](#saúde-e-métri
 
 ## Custos e escala
 
-Começar em ambiente local e depois VM/VPS pequena para beta limitada; dimensionar pelo teste de carga com perfis reais. Não prometer número de jogadores ou custo sem benchmark e provedores definidos. Adotar Redis, relay STOMP e multi-instância apenas quando necessário, com propriedade exclusiva da partida. Separar tráfego estático e API futuramente, mas manter regras de mesma origem/auth.
+Começar em ambiente local e depois VM/VPS pequena para beta limitada; dimensionar com perfis reais a partir da [medição local de desempenho](DESEMPENHO.md). Não prometer número de jogadores ou custo sem benchmark e provedores definidos. Adotar Redis, relay STOMP e multi-instância apenas quando necessário, com propriedade exclusiva da partida. Separar tráfego estático e API futuramente, mas manter regras de mesma origem/auth.

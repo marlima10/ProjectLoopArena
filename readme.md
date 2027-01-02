@@ -22,6 +22,7 @@ Loop Arena é um jogo competitivo de precisão, estratégia e impacto. O objetiv
 | [Motor de física](docs/MOTOR_FISICA.md) | Algoritmo, unidades e testes de paridade |
 | [Segurança](docs/SEGURANCA.md) | Identidade, autorização e integridade competitiva |
 | [Plano de testes](docs/PLANO_TESTES.md) | Estratégia, casos, metas e qualidade |
+| [Desempenho](docs/DESEMPENHO.md) | Medição local, resultados e limites |
 | [DevOps](docs/DEVOPS.md) | Ambiente local, CI/CD, deploy e observabilidade |
 | [Imagem local](docs/IMAGEM_LOCAL.md) | Criar e testar a imagem do servidor no Docker Desktop |
 | [Roadmap](docs/ROADMAP.md) | Fases, dependências, critérios de entrega |
@@ -49,7 +50,7 @@ O andamento detalhado fica em [tasks.md](openspec/changes/bootstrap-online-platf
 
 ## Próxima ação
 
-A fase 5 foi concluída. A tarefa 6.1 reúne as verificações de backend, frontend, integração e segurança.
+A fase 6 (beta) está em andamento. As verificações de backend, frontend, integração e segurança (6.1) e a medição local de carga (6.2) foram feitas. Faltam a homologação em um servidor hospedado (6.3), a política de privacidade das contas e o teste com domínio e e-mail reais (6.6), e o aceite final. Os resultados e as pendências estão na [consolidação da beta](docs/PLANO_TESTES.md#consolidação-da-beta-tarefa-64).
 
 ## Build e testes do backend
 
@@ -121,7 +122,7 @@ docker compose up --build -d --wait
 
 Abra <http://localhost:8088>. O servidor não abre porta própria: ele responde pelo mesmo endereço, por exemplo em <http://localhost:8088/actuator/health>.
 
-Para testar o login, abra <http://localhost:8088/oauth2/authorization/keycloak>, entre como `jogador1` com a senha `DEV_PLAYER_PASSWORD` e depois veja o seu jogador em <http://localhost:8088/api/v1/auth/me>. A interface ainda não tem botão de entrar.
+Para testar o login, clique em **Entrar para jogar** na página inicial, entre como `jogador1` com a senha `DEV_PLAYER_PASSWORD` e depois veja o seu jogador em <http://localhost:8088/api/v1/auth/me>.
 
 Para subir só o PostgreSQL e o Keycloak e executar o servidor e a interface fora do Docker, use `docker compose up -d --wait postgres keycloak`.
 

@@ -1,6 +1,6 @@
-# Protocolo em tempo real (proposta)
+# Protocolo em tempo real
 
-Transporte WSS, Spring WebSocket + STOMP, usando sessão autenticada na mesma origem. Endpoint proposto `/ws`, broker prefix `/topic`, destinos privados `/user/queue`. No MVP, todos os comandos duráveis são REST (não duplicar envio via WS); WS distribui eventos e frames. Não requer SockJS se os navegadores suportarem WebSocket.
+Transporte WSS, Spring WebSocket + STOMP, usando sessão autenticada na mesma origem. Endpoint `/ws`, broker prefix `/topic`, destinos privados `/user/queue`. No MVP, todos os comandos duráveis são REST (não duplicar envio via WS); WS distribui eventos e frames. Não usa SockJS.
 
 ## Conexão e autorização
 
@@ -36,7 +36,7 @@ Depois de 1008, conferir `GET /api/v1/auth/me` antes de reconectar. Nos demais c
 
 ### Limites
 
-Valores iniciais, em `discstrike.realtime` no `application.yml`, a rever com o teste de carga:
+Valores iniciais, em `discstrike.realtime` no `application.yml`. A [medição local de desempenho](DESEMPENHO.md) não testou estes limites, que ainda precisam ser revistos:
 
 | Limite | Valor |
 |---|---|
@@ -70,10 +70,10 @@ Não usar uma listagem global de salas privadas. Rotas REST consultam o lobby p�
   "type":"SHOT_STARTED",
   "eventId":"6b1685a6-0303-4e89-afcf-4b5c4572d041",
   "matchId":"d85a8f71-56c5-4ae9-9f0a-d2e53f28de34",
-  "eventSeq":8,
-  "stateVersion":5,
+  "eventSeq":4,
+  "stateVersion":1,
   "serverTime":"2026-12-30T13:59:56Z",
-  "payload":{"shotId":"efed6d17-aaf9-44b8-895b-61132940d7b3","team":"RED"}
+  "payload":{"shotId":"efed6d17-aaf9-44b8-895b-61132940d7b3","team":"RED","attempt":1}
 }
 ```
 
@@ -146,14 +146,14 @@ Evento de sala, em `/topic/rooms/{roomId}/events`:
 | MATCH_STARTED | durável; sai também na sala | snapshot inicial no formato do REST, com jogadores e sem `displayName` |
 | TURN_STARTED | durável | team, playerId, deadlineAt, shotLimitPerTeam |
 | SHOT_STARTED | durável | shotId, team, attempt; o commandId não entra no evento gravado, pois os dois jogadores o recebem |
-| GAME_STATE_UPDATED | efêmero | shotId, frameSeq, tick, discos |
+| GAME_STATE_UPDATED | efêmero, em `/frames` | sem `payload`: shotId, stateVersion, frameSeq, tick e discs ficam no nível principal ([exemplo](#frame-efêmero)) |
 | SHOT_SETTLED | durável | shotId, discos finais, score, removidos, métricas |
 | SHOT_VOIDED | durável | shotId, team, attempt, motivo, discos restaurados |
 | TURN_EXPIRED | durável | team, attempt, reason |
 | TIE_BREAK_STARTED | durável | extraPair, limite por equipe, starterTeam |
 | ROUND_FINISHED | durável | winnerTeam, score, roundWins, intervalEndsAt |
 | ROUND_READY_CHANGED | durável | roundNumber, roundReady por equipe |
-| ROUND_STARTED | durável | number, redSide, starterTeam |
+| ROUND_STARTED | durável | number (e não roundNumber), redSide, starterTeam |
 | MATCH_FINISHED | durável | winnerTeam nullable, endReason, roundWins |
 | PLAYER_DISCONNECTED / PLAYER_RECONNECTED | efêmero | playerId; graceDeadlineAt só no primeiro |
 | MATCH_RECOVERING | efêmero; o estado atual está no snapshot REST, em `simulation.status` | shotId, status |
@@ -218,11 +218,11 @@ A regra dos 60 s (ADR 016) fica em `AttendanceService`, que não conhece o STOMP
   "type":"GAME_STATE_UPDATED",
   "matchId":"d85a8f71-56c5-4ae9-9f0a-d2e53f28de34",
   "shotId":"efed6d17-aaf9-44b8-895b-61132940d7b3",
-  "stateVersion":5,
+  "stateVersion":1,
   "frameSeq":3,
   "tick":27,
   "serverTime":"2026-12-30T13:59:56.150Z",
-  "discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":465.2,"yMm":635,"vxMmPerSec":1700.0,"vyMmPerSec":0,"angleDeg":15,"spinDegPerSec":120}]
+  "discs":[{"id":"f32de91c-25d4-420a-86df-6824cf611176","team":"RED","xMm":386.204,"yMm":635,"vxMmPerSec":1672.75,"vyMmPerSec":0,"angleDeg":0,"spinDegPerSec":0}]
 }
 ```
 

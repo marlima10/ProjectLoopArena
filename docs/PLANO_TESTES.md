@@ -15,7 +15,7 @@ O backend deverá ter testes unitários desde o primeiro módulo. Metas iniciais
 | Frontend | Vitest e utilitários Angular | Stores/signals, cliente REST/WS, interpolação, UI |
 | E2E | Playwright (dois contextos autenticados) | Lobby, duas sessões, jogadas, score, encerramento, reconexão |
 | Fumaça | `scripts/smoke-test.sh` com Docker Compose | Ambiente completo sobe; interface e rota do Angular abrem; servidor responde pelo proxy; login real no Keycloak, senha errada, perfil e logout; handshake do WebSocket pelo nginx, com e sem sessão e com outra origem. Não abre navegador |
-| Carga | k6 HTTP + WS/STOMP (implementação de frames) | Simulações simultâneas, latência, conectividade e recursos |
+| Carga | Gerador próprio em Node.js, HTTP e WebSocket/STOMP, em `performance/` ([DESEMPENHO.md](DESEMPENHO.md)) | Simulações simultâneas, latência, conectividade e recursos |
 
 ## Matriz de casos essenciais
 
@@ -146,7 +146,7 @@ Os testes também conferem que leituras feitas enquanto a partida muda nunca mis
 
 `LiveShotPlaybackTest` confere a cadência exata com um relógio simulado, o mesmo resultado da simulação sem pausa, os frames atrasados que são pulados e a parada do servidor. `MatchQueryServiceTest` confere que o snapshot só usa o frame do lançamento e da versão atuais.
 
-Ainda não testados: cliente lento que esgota o limite de envio e carga com muitas conexões (tarefa 6.2).
+Ainda não testado: cliente lento que esgota o limite de envio. A carga até 100 duelos está em [DESEMPENHO.md](DESEMPENHO.md).
 
 ### Interface
 
@@ -292,13 +292,109 @@ Sem teste automatizado, encontradas ao mapear a segurança:
 - troca do identificador da sessão no login real: o teste com novo login na mesma sessão usa um login simulado, que troca o identificador por conta própria;
 - atributos `HttpOnly`, `SameSite` e `Secure` do cookie, hoje só configurados no `application.yml`;
 - corpo REST acima de 64 KB, recusado pela configuração do nginx;
-- análise de dependências do backend, ainda não configurada.
+- análise de dependências do backend, que não existia nesta bateria e foi configurada depois ([Lint](#lint)).
 
 Continuam valendo as limitações de [Dois navegadores](#dois-navegadores), inclusive a falta do Playwright no CI, e os limites conhecidos de [SEGURANCA.md](SEGURANCA.md), como a ausência de limite de requisições REST. Carga, staging e as proteções do Keycloak para abertura pública são das tarefas 6.2, 6.3 e 6.6. Esta bateria não é um teste de invasão.
 
 ### Lint
 
-No backend, os avisos do compilador (`-Xlint:all`, menos `processing`) quebram o build; não há ferramenta de estilo separada. No frontend, `npm run lint` usa ESLint com regras estritas de TypeScript, Angular e acessibilidade, e `npm run format:check` usa Prettier. O Frontend CI também roda `npm audit` e falha com vulnerabilidades altas ou críticas. A análise de dependências do backend ainda não foi configurada.
+No backend, os avisos do compilador (`-Xlint:all`, menos `processing`) quebram o build; não há ferramenta de estilo separada. No frontend, `npm run lint` usa ESLint com regras estritas de TypeScript, Angular e acessibilidade, e `npm run format:check` usa Prettier. O Frontend CI também roda `npm audit` e falha com vulnerabilidades altas ou críticas.
+
+No backend, o [Dependency check](../.github/workflows/dependency-check.yml) (PR #82) analisa as dependências Maven diretas e transitivas, de todos os escopos. O script `scripts/maven-dependency-check.sh` gera um SBOM CycloneDX e consulta cada versão na base OSV; qualquer vulnerabilidade conhecida, ou uma lista incompleta, faz a checagem falhar. Roda em uma máquina do GitHub a cada pull request, em push na `main` e toda segunda-feira. Passou no PR #82 e na `main`, no commit `db82261`. Não cobre plugins de build, o JDK nem imagens Docker. Os alertas do Dependabot também estão ligados no repositório.
+
+## Consolidação da beta (tarefa 6.4)
+
+Situação em 02/01/2027: a `main` no commit `db82261`, com os resultados das tarefas 6.1, 6.3 e 6.6, mais a medição de carga da 6.2. Esta seção não aprova capacidade, homologação hospedada nem abertura ao público, e a fase 6 continua em andamento.
+
+Nenhum teste foi repetido na tarefa 6.4. A [bateria da 6.1](#bateria-de-aceite-da-tarefa-61) foi feita sobre o commit `5d81ceb`; depois dele, a 6.3 e a 6.6 acrescentaram configuração, scripts e testes, sem mudar regras, rotas, WebSocket nem interface. A 6.2 acrescentou ao servidor só o registro do atraso da simulação, sem mudar física, regras ou contrato. A bateria integrada foi repetida no código do PR #83 (7a54dcd, integrado em e8048d7). Passaram 957 testes no Maven (251 do motor, 170 do servidor sem banco e 536 com PostgreSQL real), 165 testes Angular, 13 Playwright, formatação, lint, build, npm audit e o teste de fumaça.
+
+A cobertura e os casos PHY e RULE da tarefa 2.6 foram verificados na bateria da 6.1.
+
+### Onde cada evidência foi obtida
+
+| Nível | O que existe | O que não prova |
+|---|---|---|
+| Ensaio local | Bateria da 6.1 em uma máquina Windows: `verify`, testes e build do frontend, Playwright e fumaça em ambientes Compose descartáveis, por HTTP e em `localhost`. Ensaio de homologação (6.3), testes do Keycloak (6.6) e medição de carga (6.2), também em ambientes Compose descartáveis | Rede real, domínio com HTTPS, e-mail real, hospedagem e outros navegadores ou aparelhos |
+| Pipeline | [Backend CI](../.github/workflows/backend-ci.yml), [Frontend CI](../.github/workflows/frontend-ci.yml) e [Smoke test](../.github/workflows/smoke-test.yml) rodam em todo pull request e em push na `main`, em um runner próprio com Windows. O [Dependency check](../.github/workflows/dependency-check.yml) roda em uma máquina do GitHub e passou no PR #82 e na `main` (`db82261`) | A coordenação retomou o runner próprio em 02/01/2027. Os resultados finais da fila serão verificados no aceite. A regra da `main` ainda não exige nenhuma checagem para o merge. O Playwright e a carga não rodam no pipeline |
+| Homologação hospedada | Nenhuma evidência: nenhum servidor foi criado | O ensaio da 6.3 foi feito em Docker na própria máquina e conta como ensaio local |
+
+### Matriz consolidada
+
+"Coberto" quer dizer que há teste automatizado, aprovado no ensaio local da 6.1. O LOAD-01 é uma medição, não um teste que aprova ou reprova cada versão. As tarefas 6.3 e 6.6 não têm casos próprios na matriz; os resultados delas estão em [Homologação e contas](#homologação-e-contas).
+
+| Casos | Situação | Evidência | Limite conhecido |
+|---|---|---|---|
+| PHY-01 a PHY-08 | Coberto | Testes do `discstrike-engine` ([situação da matriz](#situação-da-matriz)) | A paridade é com o simulador 0.3, não com a mesa física |
+| RULE-01 a RULE-06, RULE-09 | Coberto | Testes do `discstrike-engine`; no servidor, `MatchSettlementTest` e `ShotApiIT` | A melhor de cinco completa não é jogada pelo navegador |
+| RULE-07, RULE-08, RULE-10, RULE-11 | Coberto | [Testes por regra](#rule-07-rule-08-rule-10-e-rule-11) | Relógio controlado: 45 s e 60 s nunca foram esperados em tempo real |
+| RULE-12 | Coberto | `MatchEngineTest`, `ShotRunnerIT` e `MatchStreamsIT` | A falha é provocada com um limite de ticks menor |
+| AUTH-01 a AUTH-03 | Coberto | [Verificações de segurança](#verificações-de-segurança) | Não é um teste de invasão; ver as [pendências da 6.1](#pendências) |
+| API-01 a API-03 | Coberto | [Validação da fase 4](#validação-da-fase-4) e, no navegador, `reconnection.e2e.ts` para API-03 | |
+| INT-01, INT-02 | Coberto | `ServerProcessIT`, `ShotRecoveryIT` e `MatchReadApiIT` | A queda do PostgreSQL e a parada normal durante uma simulação não são testadas |
+| WS-01 | Coberto | `MatchStreamsIT`, `match-sync.spec.ts`, `match-feed.spec.ts` e `shot-playback.spec.ts` | Perda, repetição e troca de ordem são simuladas no cliente, não em uma rede ruim |
+| WS-02 | Coberto | `WebSocketIT`, `SilentConnectionIT`, `realtime.spec.ts` e `reconnection.e2e.ts` | |
+| E2E-01, E2E-02, E2E-03, E2E-05 | Coberto | [Dois navegadores](#dois-navegadores) | Só Chromium, com toque emulado e fora do CI |
+| E2E-04 | Não se aplica à beta online | O treino continua no simulador HTML (ADR 013), que não mudou | Sem teste automatizado |
+| LOAD-01 | Medido em ensaio local | 10, 50 e 100 duelos, sem falhas ([Carga](#carga-tarefa-62)) | Uma execução por nível; filas só de forma indireta. Nenhuma capacidade foi aprovada |
+
+### Conferência dos contratos
+
+| Comparação | Resultado |
+|---|---|
+| `docs/openapi.json` e o contrato gerado pelo código na 6.1 | Iguais: 21 operações. Os 6 testes de `ApiContractIT` passaram. Do commit testado até `ed47a03`, nenhum controlador, DTO ou `openapi.json` mudou |
+| [API_REST.md](API_REST.md), controladores, DTOs e tratamento de erros | Rotas, campos, unidades e status conferem. Corrigidos: limite de `size` das salas, limites de nome, folga entre discos, códigos que o servidor não envia, `traceId` no exemplo de erro e a lista de `phase` |
+| [WEBSOCKET.md](WEBSOCKET.md), destinos, autorização, limites, eventos e cliente | Conferem. Corrigidos: `attempt`, que faltava no exemplo de SHOT_STARTED, e a descrição do frame, que não tem `payload` |
+| Valores dos exemplos | Versões, sequências, horários e posições agora seguem uma mesma partida possível. As posições foram calculadas com o motor `java-1` |
+
+O contrato não mudou. O `openapi.json` é gerado e tem limites próprios: não marca quais campos de resposta podem ser nulos, não traz os limites de ângulo, força e giro, e descreve os erros com um só formato, sem `currentStateVersion` nem `roomId`. Nesses pontos vale o [API_REST.md](API_REST.md).
+
+### Carga (tarefa 6.2)
+
+Medição em uma só máquina, com jogadores sintéticos e limites fixos por contêiner (2 CPUs e 2 GB no servidor). Método, tabelas e ruído estão em [DESEMPENHO.md](DESEMPENHO.md).
+
+| Medição | Resultado |
+|---|---|
+| Baseline, até 10 duelos, três execuções | 864 lançamentos nas janelas, sem falhas |
+| Primeira progressão | Parou em 50 duelos, porque a contenção de CPU do servidor (34,9 ms/s) passou do critério de 10 ms/s. O nível de 100 não foi tentado |
+| Segunda progressão: 10, 50 e 100 duelos, uma execução por nível, janelas de 90 s | Os três níveis passaram, sem falhas nem frames pulados ou não recebidos |
+
+Com 100 duelos, o p95 do atraso do tick foi de 0,22 ms e o do POST de lançamento, 10 ms. O servidor usou 0,87 núcleo, com contenção de 2,3 ms/s, e até 555 MB de memória.
+
+Entre as duas progressões, só a janela de leitura da CPU foi ajustada: antes, ela podia incluir o encerramento de todos os duelos. Os critérios não mudaram. A contenção em 50 duelos caiu a zero, o que é compatível com essa causa, mas não a prova. O primeiro resultado continua registrado como reprovado.
+
+O que esta medição não mostra:
+
+- a variação entre execuções da progressão e o comportamento acima de 100 duelos, onde a CPU já estava perto do critério de 1 núcleo;
+- o tamanho das filas, que só aparecem de forma indireta, na entrega e nas lacunas de frames;
+- rede real e uso prolongado: o gerador rodou no mesmo computador, por poucos minutos;
+- cliente lento, reconexões em massa, login sob carga e desenho no navegador.
+
+**Estes números não são capacidade de produção nem promessa de quantidade de jogadores.**
+
+### Homologação e contas
+
+As duas tarefas estão na `main`, mas seguem abertas: o responsável confirmou que não há servidor de homologação hospedado, e a privacidade da conta continua pendente.
+
+| Tarefa | Verificado em ensaio local | Não comprovado |
+|---|---|---|
+| 6.3 ([PR #81](https://github.com/marlima10/ProjectLoopArena/pull/81)) | `verify` com 956 testes: os 942 da 6.1 e 14 de acesso a saúde e métricas (`StagingMetricsAccessIT`). Sete casos de `scripts/staging-db-test.sh` mostram que a restauração não usa nem remove volumes de outra execução. No ensaio completo, de 103 s, com PostgreSQL 18.7 real, as 10 tabelas restauradas ficaram iguais à origem, e as partidas sintéticas foram conferidas pela API. Detalhes em [DEVOPS.md](DEVOPS.md#resultado-do-ensaio-de-01012027) | Funcionamento em um servidor hospedado. A recuperação levou 23 s em um banco mínimo: é só o tempo dessa amostra, e não há meta de RTO definida |
+| 6.6 ([PR #80](https://github.com/marlima10/ProjectLoopArena/pull/80)) | Nove testes com o Keycloak real, em um Compose isolado: confirmação de e-mail, recuperação de senha, bloqueio por tentativas, envio só com TLS, e login e logout do jogo. Regras e roteiro em [SEGURANCA.md](SEGURANCA.md#configuração-de-pré-publicação-do-keycloak-tarefa-66) | Domínio com HTTPS e entrega por um provedor de e-mail real. A privacidade da conta ainda precisa de uma decisão, e a abertura pública continua bloqueada |
+
+### O que falta
+
+| Origem | Pendência | Situação |
+|---|---|---|
+| Bateria final | Repetir a bateria da 6.1 no código integrado com a 6.2 | Aprovada localmente em 02/01/2027 |
+| Pipeline | Resultado dos jobs do runner próprio e checagens obrigatórias na regra da `main` | Runner retomado. Resultado final e regra obrigatória pendentes |
+| Carga | Cliente lento que esgota o limite de envio, revisão dos limites do WebSocket, medição direta das filas e repetição em um servidor hospedado | Não medido na 6.2 ([#38](https://github.com/marlima10/ProjectLoopArena/issues/38)) |
+| 6.3 | Validação em um servidor hospedado e as definições de [Antes do primeiro deploy](DEVOPS.md#antes-do-primeiro-deploy), entre elas RPO e RTO | Aberta ([#39](https://github.com/marlima10/ProjectLoopArena/issues/39)) |
+| 6.6 | Política de privacidade da conta, regra de senha e limite de requisições no proxy; domínio com HTTPS e SMTP reais | Aberta ([#78](https://github.com/marlima10/ProjectLoopArena/issues/78)) |
+| REST | Não há limite de frequência. Erros 413, 502 e 504 do nginx não têm `code` nem teste | Limite conhecido da beta |
+| Segurança | Análise de plugins de build, do JDK e de imagens Docker, fora do Dependency check | Sem ferramenta |
+| Segurança | Troca do identificador da sessão no login real, atributos do cookie e corpo acima de 64 KB ([detalhes](#pendências)) | Sem teste automatizado |
+| Eventos | Retenção do histórico não definida; hoje nada é apagado | Decisão futura |
+| Produto | Linha de mira de 250 mm, serviço de e-mail e hospedagem ([DECISOES.md](DECISOES.md)) | Decisão do responsável |
+| Interface | Playwright no CI, Firefox, Safari, aparelho real e leitor de tela | Não testado |
 
 ## Metas iniciais de desempenho (hipóteses)
 

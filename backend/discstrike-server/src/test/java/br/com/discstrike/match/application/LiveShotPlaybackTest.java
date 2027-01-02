@@ -12,7 +12,10 @@ import br.com.discstrike.engine.rules.MatchRules;
 import br.com.discstrike.match.domain.LaunchRequest;
 import br.com.discstrike.match.domain.Match;
 import br.com.discstrike.match.domain.MatchPlayer;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -21,6 +24,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.stream.LongStream;
+import jdk.jfr.Recording;
+import jdk.jfr.consumer.RecordedEvent;
+import jdk.jfr.consumer.RecordingFile;
 import org.junit.jupiter.api.Test;
 
 /** The time passes only when the playback sleeps, so the pace is exact. */
@@ -41,6 +47,7 @@ class LiveShotPlaybackTest {
         /** Near the limit, because a monotonic clock may start anywhere. */
         private static final long START = Long.MAX_VALUE - FRAME;
         private long now = START;
+        private long oversleep;
 
         @Override
         public long nanoTime() {
@@ -52,7 +59,7 @@ class LiveShotPlaybackTest {
             if (Thread.interrupted()) {
                 throw new InterruptedException();
             }
-            now += nanos;
+            now += nanos + oversleep;
         }
 
         private long elapsed() {
@@ -137,6 +144,53 @@ class LiveShotPlaybackTest {
         assertThat(playback.latestFrame(match.id())).contains(frames.getLast());
         playback.finished(SHOT, match.id());
         assertThat(playback.latestFrame(match.id())).isEmpty();
+    }
+
+    /** The delay is the one of the simulation clock, not of the arrival of the frame at the players. */
+    @Test
+    void aRecordingShowsHowLateEachInstantOfTheSimulationWas() throws IOException {
+        int lastTick = simulationTicks();
+        timer.oversleep = 3_000_000;
+
+        List<RecordedEvent> paces = recordedPaces(() -> playback(frame -> {
+            record(frame);
+            if (frame.frameSeq() == 2) {
+                timer.now += 5 * FRAME;
+            }
+        }).play(SHOT, match, simulation()));
+
+        assertThat(paces).hasSize((lastTick + 8) / 9);
+        assertThat(paces).extracting(pace -> pace.getInt("tick")).startsWith(9, 18, 27).endsWith(lastTick);
+        // After the pause, each instant already passed is late by what is left of it.
+        assertThat(paces.subList(0, 8)).extracting(pace -> pace.getDuration("delay").toMillis())
+                .containsExactly(3L, 3L, 203L, 153L, 103L, 53L, 3L, 3L);
+        assertThat(paces.subList(0, 8)).extracting(pace -> pace.getBoolean("skipped"))
+                .containsExactly(false, false, true, true, true, true, false, false);
+        assertThat(paces.getLast().getBoolean("skipped")).isFalse();
+        assertThat(frames).hasSize(Math.toIntExact(
+                paces.stream().filter(pace -> !pace.getBoolean("skipped")).count()) - 1);
+    }
+
+    private static List<RecordedEvent> recordedPaces(Runnable play) throws IOException {
+        Path file = Files.createTempFile("pace", ".jfr");
+        try (Recording recording = new Recording()) {
+            recording.enable(SimulationPaceEvent.class);
+            recording.start();
+            play.run();
+            recording.stop();
+            recording.dump(file);
+            return RecordingFile.readAllEvents(file).stream()
+                    .filter(event -> event.getEventType().getName().equals(SimulationPaceEvent.NAME))
+                    .toList();
+        } finally {
+            Files.delete(file);
+        }
+    }
+
+    private int simulationTicks() {
+        ShotSimulation simulation = simulation();
+        simulation.runToEnd();
+        return simulation.tick();
     }
 
     private interface FrameListener {
