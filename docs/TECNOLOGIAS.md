@@ -40,7 +40,7 @@ Não usar motor físico JavaScript como autoridade online. Para previsão visual
 
 ## Testes e qualidade
 
-JUnit Jupiter, Mockito, AssertJ, MockMvc, Spring Boot Test (versões BOM), Testcontainers PostgreSQL, ArchUnit, JaCoCo, SonarQube, Vitest (configuração Angular suportada), Playwright e k6. Maven Surefire para unitários, Failsafe para integração, perfil local de testes rápidos e CI completa.
+JUnit Jupiter, Mockito, AssertJ, MockMvc, Spring Boot Test (versões BOM), Testcontainers PostgreSQL, ArchUnit, JaCoCo, SonarQube, Vitest (configuração Angular suportada), Playwright e [medição de carga com Node.js e JFR](DESEMPENHO.md). Maven Surefire para unitários, Failsafe para integração, perfil local de testes rápidos e CI completa.
 
 ## Infraestrutura
 
