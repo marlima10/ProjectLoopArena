@@ -1,0 +1,45 @@
+# Used by performance/run.mjs, over docker-compose.yml. Nothing is published: the load runs inside the networks, which
+# also gives it the same clock as the server. The limits make executions comparable; they are not a production size.
+services:
+  web:
+    ports: !reset []
+    cpus: 1
+    mem_limit: 256m
+  server:
+    environment:
+      APP_BASE_URL: http://web:8080
+      OIDC_ISSUER_URI: http://keycloak:8080/realms/discstrike
+      JAVA_TOOL_OPTIONS: ${PERF_JAVA_OPTIONS?definido por performance/run.mjs}
+    volumes:
+      - ${PERF_RUN_DIR:?definido por performance/run.mjs}:/recordings
+    cpus: 2
+    # From 2 processors and about 1.8 GB the JVM chooses G1, as in a server; below that, Serial.
+    mem_limit: 2g
+  postgres:
+    ports: !reset []
+    cpus: 1
+    mem_limit: 1g
+  keycloak:
+    environment:
+      KC_HOSTNAME: http://keycloak:8080
+    ports: !reset []
+    volumes:
+      - ${PERF_REALM_DIR:?definido por performance/run.mjs}:/opt/keycloak/data/import:ro
+    cpus: 2
+    mem_limit: 1536m
+  load:
+    image: node:24.19.0-trixie-slim
+    profiles: [load]
+    command: ["node", "/performance/load/main.mjs"]
+    environment:
+      PERF_PLAN: ${PERF_PLAN:?definido por performance/run.mjs}
+      PERF_PLAYER_PASSWORD: ${DEV_PLAYER_PASSWORD}
+    volumes:
+      - ./performance:/performance:ro
+      - ${PERF_RUN_DIR}:/results
+    networks: [app, data]
+    cpus: 1
+    mem_limit: 512m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
