@@ -1,0 +1,44 @@
+# Used by scripts/staging-rehearsal.sh: the staging services with a disposable identity provider and a synthetic player.
+# The realm is the development one, so this is never a real staging environment.
+services:
+  server:
+    networks: [app, data, idp]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8081
+      KC_HEALTH_ENABLED: "true"
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      DEV_PLAYER_PASSWORD: ${DEV_PLAYER_PASSWORD:?definido por scripts/staging-rehearsal.sh}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    networks: [idp]
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          read -r status <&3 && [[ $$status == *" 200 "* ]]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 20s
+
+  # Plays like two browsers would. It runs inside the networks because the realm only accepts fixed addresses.
+  players:
+    image: curlimages/curl:8.24.0
+    profiles: [check]
+    networks: [app, idp]
+    environment:
+      PLAYER_PASSWORD: ${DEV_PLAYER_PASSWORD}
+    volumes:
+      - ./staging-match.sh:/staging-match.sh:ro
+    entrypoint: ["sh", "/staging-match.sh"]
+
+networks:
+  idp:
