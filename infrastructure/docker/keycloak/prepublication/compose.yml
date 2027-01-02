@@ -1,0 +1,75 @@
+# Keycloak with the account rules required before the public opening (ADR 018). Guide: docs/SEGURANCA.md
+# Separate from the development environment: own project, database, variables and realm file.
+name: discstrike-prepublication
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PREPUB_KEYCLOAK_ADMIN_PASSWORD:?defina PREPUB_KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${PREPUB_KEYCLOAK_DB_PASSWORD:?defina PREPUB_KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${PREPUB_KEYCLOAK_URL:?defina PREPUB_KEYCLOAK_URL}
+      # HTTPS ends at the proxy, which must overwrite the X-Forwarded-* headers it receives.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # Placeholders used by the imported realm.
+      APP_BASE_URL: ${PREPUB_APP_BASE_URL:?defina PREPUB_APP_BASE_URL}
+      OIDC_CLIENT_SECRET: ${PREPUB_OIDC_CLIENT_SECRET:?defina PREPUB_OIDC_CLIENT_SECRET}
+      SMTP_HOST: ${PREPUB_SMTP_HOST:?defina PREPUB_SMTP_HOST}
+      SMTP_PORT: ${PREPUB_SMTP_PORT:-587}
+      # Both options are encrypted: the realm always requires STARTTLS when the connection does not start with TLS.
+      SMTP_IMPLICIT_TLS: ${PREPUB_SMTP_IMPLICIT_TLS:-false}
+      SMTP_FROM: ${PREPUB_SMTP_FROM:?defina PREPUB_SMTP_FROM}
+      SMTP_USER: ${PREPUB_SMTP_USER:?defina PREPUB_SMTP_USER}
+      SMTP_PASSWORD: ${PREPUB_SMTP_PASSWORD:?defina PREPUB_SMTP_PASSWORD}
+      LOGIN_FAILURE_LIMIT: ${PREPUB_LOGIN_FAILURE_LIMIT:-5}
+      LOGIN_LOCKOUT_SECONDS: ${PREPUB_LOGIN_LOCKOUT_SECONDS:-60}
+      LOGIN_LOCKOUT_MAX_SECONDS: ${PREPUB_LOGIN_LOCKOUT_MAX_SECONDS:-900}
+    ports:
+      - "127.0.0.1:${PREPUB_KEYCLOAK_PORT:-8082}:8080"
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/discstrike-realm.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # The image has no curl; bash talks to the management port directly.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          read -r status <&3 && [[ $$status == *" 200 "* ]]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 30s
+
+  postgres:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${PREPUB_KEYCLOAK_DB_PASSWORD:?defina PREPUB_KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - keycloak-db:/var/lib/postgresql
+    healthcheck:
+      # TCP on purpose: the temporary server used during initialization only listens on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "keycloak", "-d", "keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  keycloak-db:
