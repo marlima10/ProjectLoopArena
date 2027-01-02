@@ -221,6 +221,81 @@ A mesma classe confere, em um servidor real, que uma falha inesperada responde 5
 
 Os processos separados não entram na medição do JaCoCo, por isso `ApiErrorController` aparece sem cobertura. A queda do próprio PostgreSQL e a parada normal do servidor durante uma simulação não são testadas.
 
+### Bateria de aceite da tarefa 6.1
+
+Execução de 01/01/2027 (horário de Brasília) sobre o commit `5d81ceb`, sem alteração de código. Todas as etapas passaram na primeira tentativa.
+
+Ambiente: Windows 11 Pro com 28 CPUs, Docker 29.10.2 (16 GB) e Compose 5.8.1, Temurin 25.0.5.1+2, Maven 3.9.16, Testcontainers 2.0.5, PostgreSQL 18.7, Keycloak 26.8.4, Node 24.19.0, npm 11.17.0, Playwright 1.66.1 e OpenSpec 2.5.0.
+
+| Pasta | Comando | Resultado | Tempo |
+|---|---|---|---|
+| `backend` | `.\mvnw.cmd -B -ntp clean verify` | 942 testes, sem falha, erro ou teste pulado: 251 do motor, 169 do servidor sem banco e 522 de integração com PostgreSQL real | 2 min 28 s |
+| `frontend` | `npm ci --no-fund` | instalado a partir do lockfile | 23 s |
+| `frontend` | `npm run format:check` | sem diferenças | 3 s |
+| `frontend` | `npm run lint` | sem erros nem avisos | 25 s |
+| `frontend` | `npm run test:ci` | 165 testes em 11 arquivos, todos aprovados | 38 s |
+| `frontend` | `npm run build` | concluído; 291,77 kB no carregamento inicial | 15 s |
+| `frontend` | `npm audit --audit-level=high` | nenhuma vulnerabilidade conhecida | 2 s |
+| `frontend` | `npm run e2e` | 13 de 13 testes no Chromium, uma execução de cada, sem nova tentativa | 1 min 36 s |
+| raiz | `bash scripts/smoke-test.sh` | interface, servidor pelo proxy, login, perfil, WebSocket e logout | 1 min 23 s |
+| raiz | `openspec validate bootstrap-online-platform --strict` | mudança válida | 1 s |
+
+O `verify` rodou sozinho, porque alguns testes medem tempo real. Depois do `npm ci`, as verificações do frontend e a validação do OpenSpec rodaram ao mesmo tempo; em seguida, o Playwright e o teste de fumaça, cada um com o seu projeto Compose.
+
+| Cobertura | Linhas | Desvios |
+|---|---|---|
+| `discstrike-engine` | 464 de 464 (100%) | 218 de 227 (96,0%) |
+| `discstrike-server` | 2.164 de 2.218 (97,6%) | 529 de 581 (91,0%) |
+| Frontend | 1.337 de 1.368 (97,7%) | 788 de 843 (93,5%) |
+
+No fim, os projetos Compose de teste, com seus volumes, redes e imagens, tinham sido removidos, e o ambiente local parado continuava como estava. O `moledodejogo.html` é idêntico ao do commit.
+
+#### RULE-07, RULE-08, RULE-10 e RULE-11
+
+Testes do servidor que cobrem os prazos e a desconexão, todos aprovados nesta execução. `MatchLifecycleIT` (78 casos) usa PostgreSQL real e relógio controlado; `MatchLifecycleTest` (11) e `AttendanceTest` (14) não usam banco.
+
+| Regra | Testes principais |
+|---|---|
+| RULE-07 | `MatchLifecycleIT`: `theIntervalEndsAfterSixtySecondsAndStartsOneRound`, `onlyBothReadyPlayersShortenTheInterval`, `oneReadyPlayerDoesNotChangeTheEndOfTheInterval`, `refusesReadinessForAnotherRoundOrOutsideTheInterval`, `readinessAndTheEndOfTheIntervalStartOneRound`. `MatchLifecycleTest`: `bothReadyTeamsStartTheNextRoundWithTheSidesAndTheStarterChanged`, `theEndOfTheIntervalStartsTheNextRoundEvenIfNobodyIsReady`. Pela API, `MatchLifecycleApiIT`. No motor, dois casos de `MatchEngineTest` |
+| RULE-08 | `MatchLifecycleIT`: `theTurnIsStillOpenRightBeforeItsDeadline`, `anExpiredTurnIsStoredAsATimeoutWithoutADisc`, `anOldOrRepeatedSignalLosesNoOtherAttempt`, `aLaunchAtTheDeadlineNeverCompetesWithTheTimeout`. `MatchDeadlinesTest`: `theDeadlineExpiresAtItsExactInstant`. `MatchDeadlineSchedulerIT`: `anExpiredTurnLosesOneAttempt`, com o servidor agindo sozinho. No motor, um caso de `MatchEngineTest` |
+| RULE-10 | `MatchLifecycleIT`: `theClockGoesOnWhileAPlayerIsAwayAndComingBackInTimeChangesNothing`, `aPlayerWhoDoesNotComeBackLosesOnce`, `anAbsenceIsOnlyDecidedAfterTheShotInProgress`. `AttendanceTest`: `theToleranceEndsAtItsExactInstant`, `comingBackAtTheDeadlineIsTooLate`. `MatchDeadlineSchedulerIT`: `anAbsenceEndsTheMatch`. Queda e retorno por sockets reais em `WebSocketIT` e `SilentConnectionIT` |
+| RULE-11 | `MatchLifecycleIT`: `theOpponentWhoComesBackInTimeWinsAtOnce`, `withoutBothPlayersTheMatchEndsWithoutAWinner`, `withBothAwayOnlyTheConclusiveInstantIsCompared`. `AttendanceTest`: `withBothAwayTheSecondOneHasItsOwnTolerance`, `theReturnOfTheSecondOneDecidesTheMatchOnlyWhenItHappens`, `twoAbsencesAtTheSameInstantLeaveNoWinner` |
+
+Os 45 s e 60 s não foram esperados em tempo real em nenhum teste.
+
+#### Verificações de segurança
+
+Só contas sintéticas, em ambientes descartáveis na própria máquina. São as verificações que já existiam nas suítes; nenhuma falhou.
+
+| Verificação | Resultado esperado e confirmado | Onde |
+|---|---|---|
+| Sem sessão | 401 em todas as rotas da API, sem criar sessão; 401 no handshake | `AccessControlIT`, `ApiContractIT`, `WebSocketIT`, `access.e2e.ts`, fumaça |
+| Login | PKCE, state e nonce; retorno fixo mesmo com `Host` alterado; resposta forjada e jogador desativado recusados | `AccessControlIT` |
+| Login no Keycloak real | senha errada não cria sessão; senha certa cria | fumaça |
+| Recurso alheio | sala privada e partida respondem 404, igual a um recurso inexistente, em leituras e comandos | `RoomApiIT`, `MatchReadApiIT`, `ShotApiIT`, `MatchLifecycleApiIT`, `access.e2e.ts` |
+| CSRF no REST | toda alteração sem token responde 403; token inválido também é recusado | `ApiContractIT`, `AccessControlIT`, fumaça (logout) |
+| CSRF no CONNECT | sem token, com token errado ou de outra sessão: CSRF_INVALID | `WebSocketIT` |
+| Origin | só a origem exata; outra, `null` ou ausente responde 403, também pelo nginx | `WebSocketIT`, `HandshakeGuardTest`, fumaça |
+| SUBSCRIBE | partida e sala alheias, curingas, fila de outro usuário e destino fora do catálogo: FORBIDDEN | `WebSocketIT`, `access.e2e.ts` |
+| SEND e publicação | sempre recusados, e o adversário não recebe nada | `WebSocketIT` |
+| Fim da sessão | logout, expiração e novo login fecham as conexões; nada mais é entregue, nem o que esperava na fila | `WebSocketIT`, `OutboundGuardTest`, fumaça |
+| Entrada e limites | corpo malformado e fora dos limites; WebSocket com mensagem grande, frames e conexões em excesso | `ShotApiIT`, `WebSocketIT` |
+| Integridade | fora do turno, comando repetido e simultâneo, queda do processo | `ShotApiIT`, `ServerProcessIT` |
+| Contrato REST | código igual a `docs/openapi.json` | `ApiContractIT` |
+
+Nos testes do backend o login é simulado; o Keycloak real só participa da fumaça e do Playwright.
+
+#### Pendências
+
+Sem teste automatizado, encontradas ao mapear a segurança:
+
+- troca do identificador da sessão no login real: o teste com novo login na mesma sessão usa um login simulado, que troca o identificador por conta própria;
+- atributos `HttpOnly`, `SameSite` e `Secure` do cookie, hoje só configurados no `application.yml`;
+- corpo REST acima de 64 KB, recusado pela configuração do nginx;
+- análise de dependências do backend, ainda não configurada.
+
+Continuam valendo as limitações de [Dois navegadores](#dois-navegadores), inclusive a falta do Playwright no CI, e os limites conhecidos de [SEGURANCA.md](SEGURANCA.md), como a ausência de limite de requisições REST. Carga, staging e as proteções do Keycloak para abertura pública são das tarefas 6.2, 6.3 e 6.6. Esta bateria não é um teste de invasão.
+
 ### Lint
 
 No backend, os avisos do compilador (`-Xlint:all`, menos `processing`) quebram o build; não há ferramenta de estilo separada. No frontend, `npm run lint` usa ESLint com regras estritas de TypeScript, Angular e acessibilidade, e `npm run format:check` usa Prettier. O Frontend CI também roda `npm audit` e falha com vulnerabilidades altas ou críticas. A análise de dependências do backend ainda não foi configurada.
